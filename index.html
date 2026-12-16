@@ -331,18 +331,39 @@
             <div class="p-4 rounded-xl bg-[#f3e6ce] border border-[#d6c19c] mb-4 text-left space-y-3">
                 <div class="flex items-center justify-between">
                     <span class="text-sm font-extrabold text-[#2b211b]">🌐 다른 기기와 실시간 대전</span>
-                    <span class="text-[11px] text-[#7c5836] font-semibold">방 코드 공유</span>
+                    <span id="onlineEngineBadge" class="text-[11px] text-[#7c5836] font-semibold">실시간 연결</span>
                 </div>
                 <button id="createOnlineRoomBtn" onclick="createOnlineRoom()" class="w-full py-2.5 px-3 rounded-xl bg-[#2f5d3a] hover:bg-[#24492d] text-white font-bold text-sm shadow border-b-4 border-[#1b3822] transition cursor-pointer">
                     ➕ 새 온라인 방 만들기 (홍팀)
                 </button>
                 <div class="flex items-center gap-2">
-                    <input id="joinRoomCodeInput" type="text" maxlength="6" placeholder="방 코드 6자리 입력"
-                        class="flex-1 px-3 py-2 rounded-xl bg-white border border-[#bfa47a] text-sm font-bold uppercase tracking-widest text-center text-[#2b211b] focus:outline-none focus:ring-2 focus:ring-[#8c6239]" />
+                    <input id="joinRoomCodeInput" type="text" placeholder="방 코드 6자리 또는 초대 코드"
+                        class="flex-1 px-3 py-2 rounded-xl bg-white border border-[#bfa47a] text-sm font-bold tracking-wider text-center text-[#2b211b] focus:outline-none focus:ring-2 focus:ring-[#8c6239]" />
                     <button id="joinOnlineRoomBtn" onclick="joinOnlineRoom()" class="px-4 py-2 rounded-xl bg-[#7c5836] hover:bg-[#634529] text-white font-bold text-sm shadow border-b-4 border-[#4b331e] transition cursor-pointer shrink-0">
                         입장
                     </button>
                 </div>
+
+                <!-- 서버 없이 P2P(WebRTC)로 연결할 때 표시되는 응답 코드 교환 패널 -->
+                <div id="p2pHandshakePanel" class="hidden p-3 rounded-xl bg-[#fbf5ea] border border-[#bfa47a] space-y-2.5 text-xs">
+                    <p id="p2pStepGuide" class="font-bold text-[#2b211b] leading-relaxed"></p>
+                    <div class="flex items-center gap-1.5">
+                        <input id="p2pMySignalOutput" type="text" readonly class="flex-1 px-2.5 py-1.5 rounded-lg bg-stone-100 border border-stone-300 text-[11px] font-mono text-stone-700" />
+                        <button onclick="copyP2pSignalCode()" class="px-2.5 py-1.5 rounded-lg bg-[#5b3e26] hover:bg-[#47301d] text-white font-bold shrink-0 cursor-pointer">
+                            복사
+                        </button>
+                    </div>
+                    <div id="p2pHostAnswerBox" class="hidden space-y-1.5 pt-1 border-t border-[#e5d4b7]">
+                        <p class="font-bold text-[#7c2d12]">2단계: 상대방(청팀)이 보내준 [응답 코드]를 붙여넣으세요</p>
+                        <div class="flex items-center gap-1.5">
+                            <input id="p2pAnswerInput" type="text" placeholder="청팀 응답 코드 붙여넣기" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#bfa47a] text-[11px] font-mono" />
+                            <button onclick="completeP2pHostHandshake()" class="px-3 py-1.5 rounded-lg bg-[#2f5d3a] hover:bg-[#24492d] text-white font-bold shrink-0 cursor-pointer">
+                                연결 완료
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <p id="onlineModalMessage" class="hidden text-xs font-bold text-[#b8332a] text-center"></p>
             </div>
 
@@ -412,20 +433,34 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        // 직접 웹 호스팅에 배포해 6자리 방 코드만으로 쓰시려면 아래 null 대신 Firebase 설정 객체를 넣으세요.
+        const CUSTOM_FIREBASE_CONFIG = null;
+
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
         let db = null;
         let auth = null;
         let currentUser = null;
         let roomUnsubscribe = null;
 
+        // P2P(WebRTC) 직접 통신 상태 (클라우드 설정이 없는 환경에서 자동 사용)
+        let rtcPeer = null;
+        let rtcChannel = null;
+        let isP2pMode = false;
+
+        function hasCloudConfig() {
+            return (typeof __firebase_config !== 'undefined' && __firebase_config) || Boolean(CUSTOM_FIREBASE_CONFIG);
+        }
+
         async function initOnlineBackend() {
             if (currentUser && db) return currentUser;
-            if (typeof __firebase_config === 'undefined') {
-                throw new Error('온라인 대전 설정을 불러올 수 없습니다.');
+            const rawCfg = typeof __firebase_config !== 'undefined'
+                ? JSON.parse(__firebase_config)
+                : CUSTOM_FIREBASE_CONFIG;
+            if (!rawCfg) {
+                return null;
             }
             if (!db) {
-                const firebaseConfig = JSON.parse(__firebase_config);
-                const app = initializeApp(firebaseConfig);
+                const app = initializeApp(rawCfg);
                 db = getFirestore(app);
                 auth = getAuth(app);
             }
@@ -480,17 +515,68 @@
         }
 
         window.syncOnlineRoomState = async function (extraAction = null) {
-            if (state.mode !== 'online' || !state.roomCode || !db || !currentUser) return;
-            try {
-                if (extraAction) {
-                    state.lastAction = { ...extraAction, id: `${Date.now()}_${Math.random()}` };
+            if (state.mode !== 'online') return;
+            if (extraAction) {
+                state.lastAction = { ...extraAction, id: `${Date.now()}_${Math.random()}` };
+            }
+            const payload = serializeGameState();
+
+            if (isP2pMode) {
+                if (rtcChannel && rtcChannel.readyState === 'open') {
+                    rtcChannel.send(JSON.stringify({ type: 'SYNC_STATE', payload }));
                 }
-                const payload = serializeGameState();
+                return;
+            }
+
+            if (!state.roomCode || !db || !currentUser) return;
+            try {
                 await updateDoc(getRoomDocRef(state.roomCode), payload);
             } catch (err) {
                 console.error('온라인 상태 동기화 오류:', err);
             }
         };
+
+        function applyIncomingRemoteState(data) {
+            if (data.lastAction) {
+                try {
+                    const parsedAction = JSON.parse(data.lastAction);
+                    if (parsedAction && parsedAction.id !== state.lastProcessedActionId) {
+                        state.lastProcessedActionId = parsedAction.id;
+                        if (parsedAction.byTeam !== state.myTeam && parsedAction.type === 'THROW') {
+                            playWoodSound();
+                            triggerBoardYutThrowAnimation(parsedAction.sticks, parsedAction.outcome);
+                        }
+                    }
+                } catch (e) { /* 무시 */ }
+            }
+
+            if (state.isAnimating) return;
+
+            const prevGameOver = state.gameOver;
+            state.currentTurn = data.currentTurn ?? 0;
+            state.throwsLeft = data.throwsLeft ?? 1;
+            state.pendingMoves = data.pendingMoves ? JSON.parse(data.pendingMoves) : [];
+            state.gameOver = Boolean(data.gameOver);
+            state.pieces = data.pieces ? JSON.parse(data.pieces) : state.pieces;
+            state.turnStartPiecesSnapshot = data.turnStartPiecesSnapshot
+                ? JSON.parse(data.turnStartPiecesSnapshot)
+                : clonePiecesSnapshot(state.pieces);
+
+            if (state.selectedMoveId && !state.pendingMoves.some(m => m.id === state.selectedMoveId)) {
+                state.selectedMoveId = state.pendingMoves.length > 0 ? state.pendingMoves[0].id : null;
+            }
+            if (state.currentTurn !== state.myTeam) {
+                state.selectedPieceKey = null;
+            }
+
+            renderAll();
+
+            if (!prevGameOver && state.gameOver) {
+                const redGoals = state.pieces[0].filter(p => p.status === 'goal').length;
+                const winner = redGoals === 4 ? 0 : 1;
+                showWinModal(winner);
+            }
+        }
 
         function subscribeToRoom(roomCode) {
             if (roomUnsubscribe) {
@@ -513,58 +599,186 @@
                     }
                 }
 
-                // 상대방이 방금 윷을 던진 액션이라면 내 화면에도 윷 던지기 연출 재생
-                if (data.lastAction) {
-                    try {
-                        const parsedAction = JSON.parse(data.lastAction);
-                        if (parsedAction && parsedAction.id !== state.lastProcessedActionId) {
-                            state.lastProcessedActionId = parsedAction.id;
-                            if (parsedAction.byTeam !== state.myTeam && parsedAction.type === 'THROW') {
-                                playWoodSound();
-                                triggerBoardYutThrowAnimation(parsedAction.sticks, parsedAction.outcome);
-                            }
-                        }
-                    } catch (e) { /* 무시 */ }
-                }
-
-                // 내가 애니메이션 중일 때는 로컬 애니메이션이 끝난 뒤 반영되도록 보호
-                if (state.isAnimating) return;
-
-                const prevGameOver = state.gameOver;
-                state.currentTurn = data.currentTurn ?? 0;
-                state.throwsLeft = data.throwsLeft ?? 1;
-                state.pendingMoves = data.pendingMoves ? JSON.parse(data.pendingMoves) : [];
-                state.gameOver = Boolean(data.gameOver);
-                state.pieces = data.pieces ? JSON.parse(data.pieces) : state.pieces;
-                state.turnStartPiecesSnapshot = data.turnStartPiecesSnapshot
-                    ? JSON.parse(data.turnStartPiecesSnapshot)
-                    : clonePiecesSnapshot(state.pieces);
-
-                // 유효하지 않은 선택 초기화
-                if (state.selectedMoveId && !state.pendingMoves.some(m => m.id === state.selectedMoveId)) {
-                    state.selectedMoveId = state.pendingMoves.length > 0 ? state.pendingMoves[0].id : null;
-                }
-                if (state.currentTurn !== state.myTeam) {
-                    state.selectedPieceKey = null;
-                }
-
-                renderAll();
-
-                if (!prevGameOver && state.gameOver) {
-                    const redGoals = state.pieces[0].filter(p => p.status === 'goal').length;
-                    const winner = redGoals === 4 ? 0 : 1;
-                    showWinModal(winner);
-                }
+                applyIncomingRemoteState(data);
             }, (error) => {
                 console.error('방 실시간 수신 오류:', error);
             });
         }
+
+        /* --------------------------------------------------------------------------
+           클라우드 설정이 없을 때 동작하는 P2P(WebRTC) 직접 연결 로직
+           -------------------------------------------------------------------------- */
+        function closeRtcConnection() {
+            if (rtcChannel) {
+                try { rtcChannel.close(); } catch (e) {}
+                rtcChannel = null;
+            }
+            if (rtcPeer) {
+                try { rtcPeer.close(); } catch (e) {}
+                rtcPeer = null;
+            }
+            isP2pMode = false;
+            const panel = document.getElementById('p2pHandshakePanel');
+            if (panel) panel.classList.add('hidden');
+        }
+
+        function setupRtcChannel(channel, myTeam) {
+            rtcChannel = channel;
+            rtcChannel.onopen = () => {
+                document.getElementById('modeModal').classList.add('hidden');
+                const panel = document.getElementById('p2pHandshakePanel');
+                if (panel) panel.classList.add('hidden');
+                setOnlineModalMessage('');
+                updateOnlineBanner('P2P직접연결', myTeam);
+
+                const statusEl = document.getElementById('onlineConnectionStatus');
+                if (statusEl) {
+                    statusEl.textContent = '🟢 홍팀 · 청팀 직접 연결 완료';
+                    statusEl.className = 'text-emerald-300 font-bold';
+                }
+
+                if (myTeam === 0) {
+                    window.syncOnlineRoomState();
+                }
+            };
+            rtcChannel.onmessage = (ev) => {
+                try {
+                    const msg = JSON.parse(ev.data);
+                    if (msg.type === 'SYNC_STATE' && msg.payload) {
+                        applyIncomingRemoteState(msg.payload);
+                    }
+                } catch (e) {
+                    console.error('P2P 메시지 처리 오류:', e);
+                }
+            };
+            rtcChannel.onclose = () => {
+                const statusEl = document.getElementById('onlineConnectionStatus');
+                if (statusEl) {
+                    statusEl.textContent = '⚠️ 상대방과 연결이 끊어졌습니다';
+                    statusEl.className = 'text-rose-300 font-bold';
+                }
+            };
+        }
+
+        function waitForIceGatheringComplete(pc) {
+            return new Promise((resolve) => {
+                if (pc.iceGatheringState === 'complete') {
+                    resolve();
+                    return;
+                }
+                const timeout = setTimeout(resolve, 2500);
+                pc.onicegatheringstatechange = () => {
+                    if (pc.iceGatheringState === 'complete') {
+                        clearTimeout(timeout);
+                        resolve();
+                    }
+                };
+            });
+        }
+
+        function encodeSignal(desc) {
+            return btoa(encodeURIComponent(JSON.stringify(desc)));
+        }
+
+        function decodeSignal(str) {
+            return JSON.parse(decodeURIComponent(atob(str.trim())));
+        }
+
+        async function startP2pHostRoom() {
+            closeRtcConnection();
+            isP2pMode = true;
+            startNewGame('online', { roomCode: 'P2P-DIRECT', myTeam: 0, skipModalClose: true });
+
+            rtcPeer = new RTCPeerConnection({
+                iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+            });
+            const channel = rtcPeer.createDataChannel('yutnori');
+            setupRtcChannel(channel, 0);
+
+            const offer = await rtcPeer.createOffer();
+            await rtcPeer.setLocalDescription(offer);
+            await waitForIceGatheringComplete(rtcPeer);
+
+            const offerCode = encodeSignal(rtcPeer.localDescription);
+            const panel = document.getElementById('p2pHandshakePanel');
+            const guide = document.getElementById('p2pStepGuide');
+            const outInput = document.getElementById('p2pMySignalOutput');
+            const hostAnswerBox = document.getElementById('p2pHostAnswerBox');
+
+            panel.classList.remove('hidden');
+            hostAnswerBox.classList.remove('hidden');
+            guide.textContent = '1단계: 아래 [초대 코드]를 복사해 상대방(청팀)에게 보내주세요.';
+            outInput.value = offerCode;
+            setOnlineModalMessage('서버 없이 기기 간 직접 연결(P2P) 모드로 준비되었습니다.', false);
+        }
+
+        async function startP2pGuestJoin(offerCodeStr) {
+            closeRtcConnection();
+            isP2pMode = true;
+            const offerDesc = decodeSignal(offerCodeStr);
+
+            startNewGame('online', { roomCode: 'P2P-DIRECT', myTeam: 1, skipModalClose: true });
+
+            rtcPeer = new RTCPeerConnection({
+                iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+            });
+            rtcPeer.ondatachannel = (ev) => {
+                setupRtcChannel(ev.channel, 1);
+            };
+
+            await rtcPeer.setRemoteDescription(offerDesc);
+            const answer = await rtcPeer.createAnswer();
+            await rtcPeer.setLocalDescription(answer);
+            await waitForIceGatheringComplete(rtcPeer);
+
+            const answerCode = encodeSignal(rtcPeer.localDescription);
+            const panel = document.getElementById('p2pHandshakePanel');
+            const guide = document.getElementById('p2pStepGuide');
+            const outInput = document.getElementById('p2pMySignalOutput');
+            const hostAnswerBox = document.getElementById('p2pHostAnswerBox');
+
+            panel.classList.remove('hidden');
+            hostAnswerBox.classList.add('hidden');
+            guide.textContent = '아래 [응답 코드]를 복사해 방장(홍팀)에게 보내주세요. 방장이 입력하면 즉시 시작됩니다!';
+            outInput.value = answerCode;
+            setOnlineModalMessage('응답 코드가 생성되었습니다. 방장에게 전달해주세요.', false);
+        }
+
+        window.completeP2pHostHandshake = async function () {
+            const ansInput = document.getElementById('p2pAnswerInput');
+            const rawAns = (ansInput?.value || '').trim();
+            if (!rawAns || !rtcPeer) {
+                setOnlineModalMessage('청팀에게 받은 응답 코드를 붙여넣어 주세요.');
+                return;
+            }
+            try {
+                const answerDesc = decodeSignal(rawAns);
+                await rtcPeer.setRemoteDescription(answerDesc);
+                setOnlineModalMessage('상대방과 연결하는 중입니다...', false);
+            } catch (e) {
+                setOnlineModalMessage('응답 코드가 올바르지 않습니다. 전체 코드를 다시 복사해주세요.');
+            }
+        };
+
+        window.copyP2pSignalCode = function () {
+            const outInput = document.getElementById('p2pMySignalOutput');
+            if (!outInput || !outInput.value) return;
+            outInput.select();
+            document.execCommand('copy');
+            setOnlineModalMessage('코드가 클립보드에 복사되었습니다!', false);
+        };
 
         window.createOnlineRoom = async function () {
             const btn = document.getElementById('createOnlineRoomBtn');
             try {
                 if (btn) btn.disabled = true;
                 setOnlineModalMessage('온라인 방을 생성하는 중입니다...', false);
+
+                if (!hasCloudConfig()) {
+                    await startP2pHostRoom();
+                    return;
+                }
+
                 const user = await initOnlineBackend();
                 if (!user) return;
 
@@ -594,16 +808,23 @@
         window.joinOnlineRoom = async function () {
             const inputEl = document.getElementById('joinRoomCodeInput');
             const btn = document.getElementById('joinOnlineRoomBtn');
-            const rawCode = (inputEl?.value || '').trim().toUpperCase();
+            const rawInput = (inputEl?.value || '').trim();
 
-            if (rawCode.length < 4) {
-                setOnlineModalMessage('방 코드를 정확히 입력해주세요.');
+            if (rawInput.length < 4) {
+                setOnlineModalMessage('방 코드 또는 초대 코드를 정확히 입력해주세요.');
                 return;
             }
 
             try {
                 if (btn) btn.disabled = true;
                 setOnlineModalMessage('방에 입장하는 중입니다...', false);
+
+                if (!hasCloudConfig() || rawInput.length > 12) {
+                    await startP2pGuestJoin(rawInput);
+                    return;
+                }
+
+                const rawCode = rawInput.toUpperCase();
                 const user = await initOnlineBackend();
                 if (!user) return;
 
@@ -645,6 +866,7 @@
                 roomUnsubscribe();
                 roomUnsubscribe = null;
             }
+            closeRtcConnection();
             state.roomCode = null;
             state.myTeam = null;
             const bar = document.getElementById('onlineStatusBar');
