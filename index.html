@@ -30,7 +30,8 @@
                 <div id="settingsWrap" class="relative">
                     <button onclick="toggleSettingsMenu(event)" class="px-2.5 h-8 rounded-lg bg-[#5b3e26] hover:bg-[#704d30] border border-[#8c6239] text-xs sm:text-sm font-bold cursor-pointer">⚙ 설정</button>
                     <div id="settingsMenu" class="hidden absolute right-0 top-full mt-1.5 w-44 rounded-xl bg-[#fbf5ea] border-2 border-[#8c6239] shadow-2xl overflow-hidden text-[#2b211b]">
-                        <button id="soundToggleBtn" onclick="toggleSound()" class="w-full text-left px-3 py-2.5 text-sm font-semibold hover:bg-[#f3e6ce] cursor-pointer">🔊 효과음 켜짐</button>
+                        <button id="pauseToggleBtn" onclick="settingsTogglePause()" class="w-full text-left px-3 py-2.5 text-sm font-semibold hover:bg-[#f3e6ce] cursor-pointer">⏸ 일시정지</button>
+                        <button id="soundToggleBtn" onclick="toggleSound()" class="w-full text-left px-3 py-2.5 text-sm font-semibold hover:bg-[#f3e6ce] border-t border-[#e6d5b8] cursor-pointer">🔊 효과음 켜짐</button>
                         <button onclick="settingsOpenRules()" class="w-full text-left px-3 py-2.5 text-sm font-semibold hover:bg-[#f3e6ce] border-t border-[#e6d5b8] cursor-pointer">📜 규칙 안내</button>
                         <button onclick="settingsNewGame()" class="w-full text-left px-3 py-2.5 text-sm font-bold text-[#b8332a] hover:bg-[#fff0ef] border-t border-[#e6d5b8] cursor-pointer">🔄 새 게임</button>
                     </div>
@@ -172,7 +173,7 @@
         </div>
     </div>
 
-    <div id="modeModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="modeModal" style="background:#f3ead8" class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="bg-[#fbf5ea] max-w-md w-full rounded-2xl p-5 sm:p-6 shadow-2xl border-2 border-[#8c6239] text-center max-h-[92vh] overflow-y-auto">
             <div class="text-3xl mb-1">🎲</div>
             <h2 class="text-2xl font-bold font-traditional text-[#2b211b] mb-1">청사 윷놀이</h2>
@@ -318,6 +319,16 @@
     </div>
 
     <!-- 승리 축하 모달 -->
+    <!-- 일시정지 -->
+    <div id="pauseOverlay" class="hidden fixed inset-0 z-40 bg-[#2b211b]/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-[#fbf5ea] max-w-xs w-full rounded-2xl p-6 shadow-2xl border-2 border-[#8c6239] text-center">
+            <div class="text-4xl mb-1">⏸</div>
+            <h2 class="text-xl font-bold font-traditional text-[#2b211b] mb-1">일시정지</h2>
+            <p id="pauseSubtitle" class="text-xs text-[#6b533e] mb-4">게임이 잠시 멈췄어요. 제한 시간도 멈춰 있습니다.</p>
+            <button onclick="resumeGame()" class="w-full py-3 rounded-xl bg-[#c83e37] hover:bg-[#b0322b] text-white font-extrabold text-base shadow cursor-pointer">▶ 계속하기</button>
+        </div>
+    </div>
+
     <div id="winModal" class="fixed inset-0 z-50 hidden bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-[#fbf5ea] max-w-sm w-full rounded-2xl p-6 shadow-2xl border-2 border-[#b8332a] text-center">
             <div class="text-5xl mb-2">🏆</div>

@@ -969,6 +969,12 @@ function rollYutSticks(options = {}) {
         let lastTimerSecond = null;
 
         function resetTurnTimer() {
+            if (state.paused) {
+                // 일시정지 중에 차례가 바뀌면 새 차례의 전체 시간으로 재개
+                state.pausedRemainingMs = TURN_LIMIT_MS;
+                state.timerDeadline = null;
+                return;
+            }
             state.timerDeadline = Date.now() + TURN_LIMIT_MS;
         }
 
@@ -979,7 +985,7 @@ function rollYutSticks(options = {}) {
         }
 
         function timerIsRunning() {
-            if (state.gameOver || state.autoPlaying) return false;
+            if (state.gameOver || state.autoPlaying || state.paused) return false;
             if (state.timerDeadline === null || state.timerDeadline === undefined) return false;
             if (state.mode === 'ai' && state.currentTurn !== 0) return false;
             return true;
@@ -1022,6 +1028,7 @@ function rollYutSticks(options = {}) {
 
         function autoPlayStep() {
             if (!state.autoPlaying) return;
+            if (deferIfPaused(autoPlayStep)) return;
             if (state.gameOver) {
                 state.autoPlaying = false;
                 return;
@@ -1047,6 +1054,7 @@ function rollYutSticks(options = {}) {
             renderAll();
             setTimeout(() => {
                 if (!state.autoPlaying || state.gameOver) return;
+                if (deferIfPaused(() => { if (state.autoPlaying && !state.gameOver) executeMoveGroup(best.group); })) return;
                 executeMoveGroup(best.group);
             }, 350);
         }
@@ -1080,6 +1088,7 @@ function rollYutSticks(options = {}) {
                 addLog(`🎲 ${getTeamMeta(team).name}이(가) 윷을 던지지 않아 대신 던집니다.`);
                 const autoThrow = () => {
                     if (!state.autoPlaying || state.gameOver) return;
+                    if (deferIfPaused(autoThrow)) return;
                     if (state.isAnimating) { setTimeout(autoThrow, 250); return; }
                     performThrow();
                 };
@@ -1130,6 +1139,7 @@ function rollYutSticks(options = {}) {
            ========================================================================== */
         function runAiStep() {
             if (state.gameOver || state.currentTurn !== 1 || state.isAnimating) return;
+            if (deferIfPaused(runAiStep)) return;
 
             if (state.throwsLeft > 0) {
                 performThrow();

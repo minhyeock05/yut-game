@@ -724,6 +724,10 @@
             applyRuleset(options.ruleset || 'variant');
             state.mode = mode;
             state.lobbyOpen = false;
+            state.paused = false;
+            state.pausedBy = null;
+            state.pausedRemainingMs = null;
+            pausedQueue.length = 0;
             state.nicknames = ['', '', '', ''];
             state.skins = completeSkins(options.skins);
             state.playerCount = resolvedPlayerCount;

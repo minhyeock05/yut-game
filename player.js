@@ -128,11 +128,14 @@
             pieces: [[], [], [], []],
             ruleset: 'variant',
             rules: RULESETS.variant,
-            turnStartPiecesSnapshot: null
+            turnStartPiecesSnapshot: null,
+            paused: false,          // 일시정지 중
+            pausedBy: null,         // 일시정지한 자리(온라인)
+            pausedRemainingMs: null // 일시정지 시점의 남은 제한 시간
         };
 
         function canLocalUserAct() {
-            if (state.isAnimating || state.gameOver || state.autoPlaying || state.lobbyOpen) return false;
+            if (state.isAnimating || state.gameOver || state.autoPlaying || state.lobbyOpen || state.paused) return false;
             if (state.mode === 'ai') return state.currentTurn === 0;
             if (state.mode === 'online') return state.currentTurn === state.myTeam;
             return true;

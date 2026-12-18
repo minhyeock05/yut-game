@@ -75,6 +75,81 @@
             renderBoard();
             renderBoardCorners();
             renderControls();
+            updatePauseUI();
+        }
+
+        /* ----- 일시정지 -----
+           - 제한 시간과 AI / 자동 진행이 멈추고, 던지기·말 이동이 막힙니다.
+           - 온라인에서는 방 전체에 같이 적용됩니다 (누구나 멈추고 계속할 수 있음). */
+        const pausedQueue = [];
+
+        // 일시정지 중이면 fn 을 보관했다가 계속하기 때 실행합니다. (보관했으면 true)
+        function deferIfPaused(fn) {
+            if (!state.paused) return false;
+            if (!pausedQueue.includes(fn)) pausedQueue.push(fn);
+            return true;
+        }
+
+        function canPauseNow() {
+            const modeOpen = !document.getElementById('modeModal').classList.contains('hidden');
+            if (modeOpen || state.gameOver || state.lobbyOpen) return false;
+            if (state.mode === 'online' && !(window.syncOnlineRoomState)) return false;
+            return true;
+        }
+
+        function pauseGame() {
+            if (state.paused || !canPauseNow()) return;
+            state.paused = true;
+            state.pausedBy = state.mode === 'online' ? state.myTeam : state.currentTurn;
+            state.pausedRemainingMs = (state.timerDeadline === null || state.timerDeadline === undefined)
+                ? null : Math.max(0, state.timerDeadline - Date.now());
+            state.timerDeadline = null;
+            if (gaugeState && gaugeState.charging) {
+                gaugeState.charging = false;
+                if (gaugeState.rafId) { cancelAnimationFrame(gaugeState.rafId); gaugeState.rafId = null; }
+                updateGaugeVisual(0);
+            }
+            renderAll();
+            if (state.mode === 'online') window.syncOnlineRoomState();
+        }
+
+        function resumeGame() {
+            if (!state.paused) return;
+            state.paused = false;
+            state.pausedBy = null;
+            if (state.pausedRemainingMs !== null && state.pausedRemainingMs !== undefined) {
+                state.timerDeadline = Date.now() + state.pausedRemainingMs;
+            }
+            state.pausedRemainingMs = null;
+            renderAll();
+            if (state.mode === 'online') window.syncOnlineRoomState();
+        }
+
+        function settingsTogglePause() {
+            closeSettingsMenu();
+            if (state.paused) resumeGame(); else pauseGame();
+        }
+
+        function updatePauseUI() {
+            const ov = document.getElementById('pauseOverlay');
+            const btn = document.getElementById('pauseToggleBtn');
+            if (btn) {
+                btn.textContent = state.paused ? '▶ 계속하기' : '⏸ 일시정지';
+                btn.classList.toggle('opacity-40', !state.paused && !canPauseNow());
+            }
+            // 계속하기가 되면(내가 누르든 방 다른 사람이 누르든) 보류했던 진행을 이어서 실행
+            if (!state.paused && pausedQueue.length) pausedQueue.splice(0).forEach(fn => setTimeout(fn, 0));
+            if (!ov) return;
+            const show = Boolean(state.paused) && !state.gameOver;
+            ov.classList.toggle('hidden', !show);
+            if (show) {
+                const sub = document.getElementById('pauseSubtitle');
+                if (sub) {
+                    const who = (state.mode === 'online' && state.pausedBy !== null && state.pausedBy !== undefined)
+                        ? `${getTeamMeta(state.pausedBy).name}님이 일시정지했어요.` : '게임이 잠시 멈췄어요.';
+                    sub.textContent = `${who} 제한 시간도 멈춰 있습니다.`;
+                }
+            }
         }
 
         function renderControls() {
@@ -249,7 +324,10 @@
             if (!e.target.closest || !e.target.closest('#settingsWrap')) closeSettingsMenu();
         });
 
+        // 새 게임: 하던 게임(온라인 방 포함)을 모두 초기화하고 설정 화면으로
         function openModeModal() {
+            startNewGame('pvp', { playerCount: 2, skipModalClose: true });
+            state.timerDeadline = null; // 설정 화면 뒤에서 타이머가 돌지 않게
             document.getElementById('winModal').classList.add('hidden');
             document.getElementById('modeModal').classList.remove('hidden');
         }

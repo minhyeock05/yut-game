@@ -124,6 +124,9 @@
                 ruleset: state.ruleset,
                 nicknames: state.nicknames || ['', '', '', ''],
                 skins: state.skins || [0, 1, 2, 3],
+                paused: Boolean(state.paused),
+                pausedBy: state.pausedBy,
+                pausedRemainingMs: state.pausedRemainingMs,
                 timerRemainingMs: (state.timerDeadline === null || state.timerDeadline === undefined)
                     ? null
                     : Math.max(0, state.timerDeadline - Date.now()),
@@ -206,6 +209,9 @@
                 : Date.now() + data.timerRemainingMs;
             state.pendingMoves = data.pendingMoves ? JSON.parse(data.pendingMoves) : [];
             state.gameOver = Boolean(data.gameOver);
+            state.paused = Boolean(data.paused);
+            state.pausedBy = (data.pausedBy === undefined) ? null : data.pausedBy;
+            state.pausedRemainingMs = (data.pausedRemainingMs === undefined) ? null : data.pausedRemainingMs;
             state.pieces = data.pieces ? JSON.parse(data.pieces) : state.pieces;
             state.turnStartPiecesSnapshot = data.turnStartPiecesSnapshot
                 ? JSON.parse(data.turnStartPiecesSnapshot)
@@ -507,7 +513,7 @@
             const ov = document.getElementById('lobbyOverlay');
             if (ov) ov.classList.add('hidden');
             state.lobbyOpen = false;
-            document.getElementById('modeModal').classList.remove('hidden');
+            openModeModal();
         };
 
         // 게스트: 방장이 보낸 대기실 정보 반영 (시작 신호 포함)
