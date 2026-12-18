@@ -1,0 +1,1191 @@
+function rollYutSticks(options = {}) {
+            const sticks = [0, 1, 2, 3].map(() => Math.random() < 0.55);
+
+            if (options.isNak && state.rules.fail) {
+                return { sticks, code: 'NAK', name: '낙', steps: 0, bonus: false };
+            }
+
+            const frontCount = sticks.filter(Boolean).length;
+
+            if (frontCount === 4) {
+                return { sticks, code: 'MO', name: '모', steps: 5, bonus: true };
+            }
+            if (frontCount === 0) {
+                return { sticks, code: 'YUT', name: '윷', steps: 4, bonus: true };
+            }
+            if (frontCount === 1) {
+                return { sticks, code: 'GEOL', name: '걸', steps: 3, bonus: false };
+            }
+            if (frontCount === 2) {
+                return { sticks, code: 'GAE', name: '개', steps: 2, bonus: false };
+            }
+            if (!sticks[0] && state.rules.backdo) {
+                return { sticks, code: 'BACKDO', name: '빽도', steps: -1, bonus: false };
+            }
+            if (!sticks[3] && state.rules.fail) {
+                return { sticks, code: 'KKWANG', name: '꽝', steps: 0, bonus: false };
+            }
+            return { sticks, code: 'DO', name: '도', steps: 1, bonus: false };
+        }
+
+        function switchTurn() {
+            state.autoPlaying = false;
+            state.currentTurn = (state.currentTurn + 1) % state.playerCount;
+            resetTurnTimer();
+            state.throwsLeft = 1;
+            state.pendingMoves = [];
+            state.selectedMoveId = null;
+            state.selectedPieceKey = null;
+            state.turnStartPiecesSnapshot = clonePiecesSnapshot(state.pieces);
+
+            const nextTeamName = getTeamMeta(state.currentTurn).name;
+            addLog(`--- ${nextTeamName} 차례입니다 ---`);
+            renderAll();
+
+            if (state.mode === 'online' && window.syncOnlineRoomState) {
+                window.syncOnlineRoomState();
+            }
+
+            if (state.mode === 'ai' && state.currentTurn === 1 && !state.gameOver) {
+                setTimeout(runAiStep, 750);
+            }
+        }
+
+        function performThrow(options = {}) {
+            state.isAnimating = true;
+            state.throwsLeft -= 1;
+            playWoodSound();
+
+            const outcome = rollYutSticks(options);
+            state.lastSticks = outcome.sticks;
+            triggerBoardYutThrowAnimation(outcome.sticks, outcome);
+
+            renderControls();
+
+            setTimeout(() => {
+                state.isAnimating = false;
+                const teamName = getTeamMeta(state.currentTurn).name;
+
+                if (outcome.code === 'KKWANG' || outcome.code === 'NAK') {
+                    playFailSound();
+                    if (state.turnStartPiecesSnapshot) {
+                        state.pieces = clonePiecesSnapshot(state.turnStartPiecesSnapshot);
+                    }
+                    state.throwsLeft = 0;
+                    state.pendingMoves = [];
+                    state.selectedMoveId = null;
+                    state.selectedPieceKey = null;
+
+                    addLog(`💥 ${teamName}이(가) [${outcome.name}]이(가) 나와 이번 턴의 모든 행동이 초기화되고 차례가 넘어갑니다!`);
+                    renderAll();
+
+                    if (state.mode === 'online' && window.syncOnlineRoomState) {
+                        window.syncOnlineRoomState({
+                            type: 'THROW',
+                            byTeam: state.currentTurn,
+                            sticks: outcome.sticks,
+                            outcome
+                        });
+                    }
+
+                    setTimeout(() => {
+                        if (!state.gameOver) {
+                            switchTurn();
+                        }
+                    }, 1250);
+                    return;
+                }
+
+                const isYutOrMo = outcome.code === 'YUT' || outcome.code === 'MO';
+                if (isYutOrMo) {
+                    state.throwsLeft += 1;
+                    playBonusSound();
+                }
+
+                const moveId = Date.now() + Math.random();
+                state.pendingMoves.push({
+                    id: moveId,
+                    code: outcome.code,
+                    name: outcome.name,
+                    steps: outcome.steps,
+                    bonus: isYutOrMo
+                });
+
+                if (!state.selectedMoveId) {
+                    state.selectedMoveId = moveId;
+                }
+                if (state.autoPlaying) state.timerDeadline = null; // 자동 진행 중에는 타이머 없음
+                else resetTurnTimer(); // 마지막 윷을 던진 시점 기준으로 다시 45초
+
+                const bonusText = isYutOrMo ? ' (한 번 더!)' : '';
+                addLog(`${teamName}이(가) 윷을 던져 [${outcome.name}]이(가) 나왔습니다.${bonusText}`);
+
+                if (state.mode === 'online' && window.syncOnlineRoomState) {
+                    window.syncOnlineRoomState({
+                        type: 'THROW',
+                        byTeam: state.currentTurn,
+                        sticks: outcome.sticks,
+                        outcome
+                    });
+                }
+
+                if (state.throwsLeft === 0 && !hasAnyValidMove(state.currentTurn)) {
+                    renderAll();
+                    setTimeout(() => {
+                        addLog(`${teamName}이(가) 이동할 수 있는 말이 없어 차례가 넘어갑니다.`);
+                        switchTurn();
+                    }, 900);
+                    return;
+                }
+
+                renderAll();
+
+                if (state.mode === 'ai' && state.currentTurn === 1 && !state.gameOver) {
+                    setTimeout(runAiStep, 750);
+                }
+                if (state.autoPlaying && !state.gameOver) {
+                    setTimeout(autoPlayStep, 700); // 자동으로 던진 윷의 패를 이어서 사용
+                }
+            }, 600);
+        }
+
+        let boardYutHideTimer = null;
+
+        function triggerBoardYutThrowAnimation(sticks, outcome) {
+            const overlay = document.getElementById('boardYutOverlay');
+            if (!overlay) return;
+
+            if (boardYutHideTimer) {
+                clearTimeout(boardYutHideTimer);
+                boardYutHideTimer = null;
+            }
+
+            overlay.innerHTML = '';
+            overlay.classList.remove('hidden');
+
+            const baseOffsets = [
+                { x: -64, y: 12, rot: -16 },
+                { x: -22, y: 24, rot: 8 },
+                { x: 22, y: 16, rot: -7 },
+                { x: 64, y: 26, rot: 17 }
+            ];
+
+            const isNakOutcome = outcome && outcome.code === 'NAK';
+            const nakStickIdx = isNakOutcome ? 3 : -1;
+
+            sticks.forEach((isFront, idx) => {
+                const stick = document.createElement('div');
+                const isThisStickNak = idx === nakStickIdx;
+                stick.className = `board-yut-stick ${isFront ? 'yut-front' : 'yut-back'} ${isThisStickNak ? 'board-yut-stick-nak' : ''}`;
+
+                const jitterX = (Math.random() - 0.5) * 14;
+                const jitterY = (Math.random() - 0.5) * 18;
+                const jitterRot = (Math.random() - 0.5) * 16;
+
+                const endX = baseOffsets[idx].x + jitterX;
+                const endY = baseOffsets[idx].y + jitterY;
+                const endRot = baseOffsets[idx].rot + jitterRot;
+                const startX = endX * 2.2 + (Math.random() - 0.5) * 60;
+                const startY = 180 + idx * 14;
+                const startRot = endRot - 260 + idx * 45;
+
+                stick.style.setProperty('--start-x', `${startX}px`);
+                stick.style.setProperty('--start-y', `${startY}px`);
+                stick.style.setProperty('--start-rot', `${startRot}deg`);
+                stick.style.setProperty('--end-x', `${endX}px`);
+                stick.style.setProperty('--end-y', `${endY}px`);
+                stick.style.setProperty('--end-rot', `${endRot}deg`);
+
+                if (isThisStickNak) {
+                    const outDir = Math.random() < 0.5 ? -1 : 1;
+                    const landingX = outDir * (145 + Math.random() * 20);
+                    const landingY = 18 + (Math.random() - 0.5) * 28;
+                    const landingRot = outDir * (22 + Math.random() * 16);
+
+                    stick.style.setProperty('--mid-x', `${landingX}px`);
+                    stick.style.setProperty('--mid-y', `${landingY}px`);
+                    stick.style.setProperty('--mid-rot', `${landingRot}deg`);
+                    stick.style.setProperty('--roll-dx', `${outDir * 115}px`);
+                    stick.style.setProperty('--roll-dy', `${36 + Math.random() * 22}px`);
+                    stick.style.setProperty('--roll-rot', `${outDir * 195}deg`);
+                }
+
+                stick.style.animationDelay = `${idx * 0.04}s`;
+
+                if (isThisStickNak) {
+                    stick.innerHTML = `
+                        <span class="px-1 py-0.5 rounded bg-[#991b1b] text-[#fff7e6] text-[11px] font-black font-traditional leading-none shadow-xs">낙</span>
+                    `;
+                } else if (isFront) {
+                    stick.innerHTML = `
+                        <span class="text-[11px] font-black text-[#704b24]/85 leading-none">✕</span>
+                        <span class="text-[11px] font-black text-[#704b24]/85 leading-none">✕</span>
+                        <span class="text-[11px] font-black text-[#704b24]/85 leading-none">✕</span>
+                    `;
+                } else if (idx === 0 && state.rules.backdo) {
+                    stick.innerHTML = `
+                        <span class="px-1 py-0.5 rounded bg-[#b8332a]/90 text-[#fff7e6] text-[10px] font-black font-traditional leading-tight tracking-tighter shadow-xs">빽<br>도</span>
+                    `;
+                } else if (idx === 3 && state.rules.fail) {
+                    stick.innerHTML = `
+                        <span class="px-1 py-0.5 rounded bg-[#3b2618]/90 text-[#ffd166] text-[11px] font-black font-traditional leading-none shadow-xs">꽝</span>
+                    `;
+                }
+                overlay.appendChild(stick);
+            });
+
+            if (outcome) {
+                const isYutOrMo = outcome.code === 'YUT' || outcome.code === 'MO';
+                const isKkwang = outcome.code === 'KKWANG' || outcome.code === 'NAK';
+                const isBackdo = outcome.code === 'BACKDO';
+
+                const resultBadge = document.createElement('div');
+                resultBadge.className = `px-5 py-2.5 rounded-2xl border-2 shadow-2xl flex flex-col items-center justify-center transition-all duration-300 opacity-0 scale-75 ${
+                    isKkwang
+                        ? 'bg-[#fee2e2]/95 border-[#991b1b] text-[#991b1b]'
+                        : (isYutOrMo
+                            ? 'bg-[#fff7e6]/95 border-[#b8332a] text-[#b8332a]'
+                            : (isBackdo
+                                ? 'bg-[#eff6ff]/95 border-[#1e4e79] text-[#1e4e79]'
+                                : 'bg-[#fbf5ea]/95 border-[#7c5836] text-[#2b211b]'))
+                }`;
+                resultBadge.style.transform = 'translateY(-78px) scale(0.75)';
+
+                resultBadge.innerHTML = `
+                    <span class="text-3xl sm:text-4xl font-black font-traditional leading-none">${outcome.name}</span>
+                `;
+                overlay.appendChild(resultBadge);
+
+                setTimeout(() => {
+                    resultBadge.style.opacity = '1';
+                    resultBadge.style.transform = 'translateY(-78px) scale(1)';
+                }, 420);
+            }
+
+            boardYutHideTimer = setTimeout(() => {
+                overlay.classList.add('hidden');
+                overlay.innerHTML = '';
+            }, 2350);
+        }
+
+        function hasAnyValidMove(team) {
+            return state.pendingMoves.some(m => getMovableGroups(team, m.steps).length > 0);
+        }
+
+        /* ==========================================================================
+           6. 말 이동 실행, 잡기, 업기, 완주 및 특수 칸 연출
+           ========================================================================== */
+        function animatePiecePath(group, team, onComplete, holdMover = false) {
+            const path = group.dest.path || [];
+            if (path.length <= 1) {
+                onComplete();
+                return;
+            }
+
+            const svg = document.getElementById('yutBoardSvg');
+            const tMeta = getTeamMeta(team);
+            const count = group.pieces.length;
+
+            if (group.type === 'board' && path[0] !== undefined) {
+                svg.querySelectorAll('.board-piece-node').forEach(el => {
+                    if (Number(el.getAttribute('data-pos')) === path[0] && Number(el.getAttribute('data-team')) === team) {
+                        el.style.opacity = '0';
+                    }
+                });
+            }
+
+            const mover = createEl('g', {});
+            drawPiece(mover, tMeta, 0, 0, 18, count, '#ffd166', 3);
+            svg.appendChild(mover);
+
+            let stepIdx = 0;
+            const stepDuration = 150;
+
+            function hopToNext() {
+                if (stepIdx >= path.length - 1) {
+                    if (holdMover) {
+                        // 최종 상태가 화면에 반영될 때까지 도착한 말을 그대로 남겨 둠 (깜빡임 방지)
+                        onComplete(mover);
+                    } else {
+                        mover.remove();
+                        onComplete();
+                    }
+                    return;
+                }
+
+                const fromNode = BOARD_NODES[path[stepIdx]];
+                const toNode = BOARD_NODES[path[stepIdx + 1]];
+                playTone(360 + stepIdx * 35, 'sine', 0.08, 0.12, 0);
+
+                const startTime = performance.now();
+                function frame(now) {
+                    const t = Math.min(1, (now - startTime) / stepDuration);
+                    const x = fromNode.x + (toNode.x - fromNode.x) * t;
+                    const y = fromNode.y + (toNode.y - fromNode.y) * t - Math.sin(t * Math.PI) * 14;
+                    const scale = 1 + Math.sin(t * Math.PI) * 0.18;
+                    mover.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) scale(${scale.toFixed(3)})`);
+
+                    if (t < 1) {
+                        requestAnimationFrame(frame);
+                    } else {
+                        stepIdx += 1;
+                        hopToNext();
+                    }
+                }
+                requestAnimationFrame(frame);
+            }
+
+            hopToNext();
+        }
+
+        function animateCapturedPieceKnockout(pos, prevPos, oppTeam, count, attackerTeam, onComplete) {
+            const svg = document.getElementById('yutBoardSvg');
+            const node = BOARD_NODES[pos];
+            if (!svg || !node) {
+                if (onComplete) onComplete();
+                return;
+            }
+
+            const oppMeta = getTeamMeta(oppTeam);
+            const prevNode = (prevPos !== null && prevPos !== undefined && BOARD_NODES[prevPos]) ? BOARD_NODES[prevPos] : null;
+            let dx = prevNode ? (node.x - prevNode.x) : (node.x - CX);
+            let dy = prevNode ? (node.y - prevNode.y) : (node.y - CY);
+            const len = Math.hypot(dx, dy) || 1;
+            dx /= len;
+            dy /= len;
+
+            const perpX = -dy;
+            const perpY = dx;
+            const dirSign = attackerTeam === 0 ? 1 : (attackerTeam === 1 ? -1 : 1);
+
+            const flyX = (dx * 0.45 + perpX * dirSign * 0.85) * 135;
+            const flyY = (dy * 0.45 + perpY * dirSign * 0.85) * 135;
+
+            const koGroup = createEl('g', {});
+            drawPiece(koGroup, oppMeta, 0, 0, 17, count, '#ffffff', 2.5);
+            svg.appendChild(koGroup);
+
+            const duration = 560;
+            const startTime = performance.now();
+
+            function step(now) {
+                const t = Math.min(1, (now - startTime) / duration);
+                const easeOut = 1 - Math.pow(1 - t, 2.2);
+                const curX = node.x + flyX * easeOut;
+                const curY = node.y + flyY * easeOut - Math.sin(t * Math.PI) * 24;
+                const rotDeg = t * 540 * dirSign;
+                const scale = 1 - t * 0.45;
+                const opacity = 1 - Math.pow(t, 1.5);
+
+                koGroup.setAttribute('transform', `translate(${curX.toFixed(1)}, ${curY.toFixed(1)}) rotate(${rotDeg.toFixed(0)}) scale(${scale.toFixed(3)})`);
+                koGroup.style.opacity = opacity.toFixed(2);
+
+                if (t < 1) {
+                    requestAnimationFrame(step);
+                } else {
+                    koGroup.remove();
+                    if (onComplete) onComplete();
+                }
+            }
+            requestAnimationFrame(step);
+        }
+
+        function animateHeavenAscension(nodeId, prevPos, team, count, onComplete) {
+            const svg = document.getElementById('yutBoardSvg');
+            const node = BOARD_NODES[nodeId];
+            if (!svg || !node) {
+                onComplete();
+                return;
+            }
+
+            if (prevPos !== null && prevPos !== undefined) {
+                svg.querySelectorAll('.board-piece-node').forEach(el => {
+                    if (Number(el.getAttribute('data-pos')) === prevPos && Number(el.getAttribute('data-team')) === team) {
+                        el.style.opacity = '0';
+                    }
+                });
+            }
+
+            const tMeta = getTeamMeta(team);
+            const fxGroup = createEl('g', {});
+
+            const beam = createEl('rect', {
+                x: node.x - 16,
+                y: node.y - 78,
+                width: 32,
+                height: 82,
+                rx: 16,
+                fill: 'url(#heavenGlowGrad)',
+                class: 'heaven-ascend-beam'
+            });
+            fxGroup.appendChild(beam);
+
+            const halo = createEl('circle', {
+                cx: node.x, cy: node.y, r: 22,
+                fill: 'none',
+                stroke: '#fbbf24',
+                'stroke-width': '3'
+            });
+            fxGroup.appendChild(halo);
+
+            const pieceG = createEl('g', {
+                transform: `translate(${node.x}, ${node.y})`
+            });
+            drawPiece(pieceG, tMeta, 0, 0, 18, count, '#fde68a', 3.2);
+            fxGroup.appendChild(pieceG);
+
+            const stars = [
+                { ox: -22, oy: -8, vx: -14, vy: -48 },
+                { ox: 22, oy: -6, vx: 15, vy: -52 },
+                { ox: -14, oy: 12, vx: -9, vy: -38 },
+                { ox: 16, oy: 10, vx: 11, vy: -42 }
+            ];
+            const starEls = stars.map(s => {
+                const st = createEl('circle', {
+                    cx: node.x + s.ox,
+                    cy: node.y + s.oy,
+                    r: 3.4,
+                    fill: '#fde047'
+                });
+                fxGroup.appendChild(st);
+                return { el: st, ...s };
+            });
+
+            svg.appendChild(fxGroup);
+
+            const duration = 900;
+            const startTime = performance.now();
+
+            function step(now) {
+                const rawT = Math.min(1, (now - startTime) / duration);
+                const easeOut = 1 - Math.pow(1 - rawT, 2.2);
+                const swayX = Math.sin(rawT * Math.PI * 2.5) * 6;
+                const riseY = -68 * easeOut;
+                const scale = 1 + easeOut * 0.28;
+                const opacity = rawT < 0.72 ? 1 : Math.max(0, 1 - (rawT - 0.72) / 0.28);
+
+                pieceG.setAttribute('transform', `translate(${(node.x + swayX).toFixed(1)}, ${(node.y + riseY).toFixed(1)}) scale(${scale.toFixed(3)})`);
+                pieceG.style.opacity = opacity.toFixed(2);
+
+                halo.setAttribute('r', (22 + easeOut * 18).toFixed(1));
+                halo.style.opacity = Math.max(0, 1 - rawT * 1.15).toFixed(2);
+
+                starEls.forEach(s => {
+                    s.el.setAttribute('cx', (node.x + s.ox + s.vx * easeOut).toFixed(1));
+                    s.el.setAttribute('cy', (node.y + s.oy + s.vy * easeOut).toFixed(1));
+                    s.el.style.opacity = Math.max(0, 1 - rawT * 1.1).toFixed(2);
+                });
+
+                if (rawT < 1) {
+                    requestAnimationFrame(step);
+                } else {
+                    fxGroup.remove();
+                    onComplete();
+                }
+            }
+
+            requestAnimationFrame(step);
+        }
+
+        function animateHellPitDrop(nodeId, prevPos, team, count, onComplete) {
+            const svg = document.getElementById('yutBoardSvg');
+            const node = BOARD_NODES[nodeId];
+            if (!svg || !node) {
+                onComplete();
+                return;
+            }
+
+            if (prevPos !== null && prevPos !== undefined) {
+                svg.querySelectorAll('.board-piece-node').forEach(el => {
+                    if (Number(el.getAttribute('data-pos')) === prevPos && Number(el.getAttribute('data-team')) === team) {
+                        el.style.opacity = '0';
+                    }
+                });
+            }
+
+            const tMeta = getTeamMeta(team);
+            const fxGroup = createEl('g', {});
+
+            const vortex = createEl('circle', {
+                cx: node.x, cy: node.y, r: 28,
+                fill: 'url(#hellAbyssGrad)',
+                stroke: '#c084fc',
+                'stroke-width': '2.4',
+                'stroke-dasharray': '6 4',
+                class: 'hell-pit-vortex'
+            });
+            fxGroup.appendChild(vortex);
+
+            const pieceG = createEl('g', {
+                transform: `translate(${node.x}, ${node.y})`
+            });
+            drawPiece(pieceG, tMeta, 0, 0, 18, count, '#c084fc', 2.8);
+            fxGroup.appendChild(pieceG);
+
+            svg.appendChild(fxGroup);
+
+            const duration = 840;
+            const startTime = performance.now();
+
+            function step(now) {
+                const rawT = Math.min(1, (now - startTime) / duration);
+                const pullT = Math.pow(rawT, 2.4);
+                const spiralAngle = rawT * Math.PI * 3.5;
+                const spiralRadius = (1 - pullT) * 14;
+                const offsetX = Math.cos(spiralAngle) * spiralRadius;
+                const offsetY = Math.sin(spiralAngle) * spiralRadius * 0.6 + pullT * 28;
+                const rotDeg = rawT * 540;
+                const scale = Math.max(0.15, 1 - pullT * 0.82);
+                const opacity = rawT < 0.65 ? 1 : Math.max(0, 1 - (rawT - 0.65) / 0.35);
+
+                pieceG.setAttribute(
+                    'transform',
+                    `translate(${(node.x + offsetX).toFixed(1)}, ${(node.y + offsetY).toFixed(1)}) rotate(${rotDeg.toFixed(0)}) scale(${scale.toFixed(3)})`
+                );
+                pieceG.style.opacity = opacity.toFixed(2);
+
+                if (rawT < 1) {
+                    requestAnimationFrame(step);
+                } else {
+                    fxGroup.remove();
+                    onComplete();
+                }
+            }
+
+            requestAnimationFrame(step);
+        }
+
+        function animateChurakFall(fromPos, toPos, team, count, onComplete) {
+            const svg = document.getElementById('yutBoardSvg');
+            const fromNode = BOARD_NODES[fromPos];
+            const toNode = BOARD_NODES[toPos];
+            if (!svg || !fromNode || !toNode) {
+                onComplete();
+                return;
+            }
+
+            svg.querySelectorAll('.board-piece-node').forEach(el => {
+                if (Number(el.getAttribute('data-pos')) === fromPos && Number(el.getAttribute('data-team')) === team) {
+                    el.style.opacity = '0';
+                }
+            });
+
+            const ctrlX = fromPos === 8 ? fromNode.x + 112 : fromNode.x + 108;
+            const ctrlY = fromPos === 8 ? fromNode.y - 44 : fromNode.y + 34;
+
+            const tMeta = getTeamMeta(team);
+            const flyingGroup = createEl('g', {});
+            drawPiece(flyingGroup, tMeta, 0, 0, 18, count, '#fb7185', 3.2);
+            svg.appendChild(flyingGroup);
+
+            const duration = 640;
+            const startTime = performance.now();
+
+            function step(now) {
+                const elapsed = now - startTime;
+                const rawT = Math.min(1, elapsed / duration);
+                const t = rawT < 0.45
+                    ? (rawT / 0.45) * 0.42
+                    : 0.42 + Math.pow((rawT - 0.45) / 0.55, 1.55) * 0.58;
+
+                const invT = 1 - t;
+                const x = invT * invT * fromNode.x + 2 * invT * t * ctrlX + t * t * toNode.x;
+                const y = invT * invT * fromNode.y + 2 * invT * t * ctrlY + t * t * toNode.y;
+                const flingLift = Math.sin(rawT * Math.PI) * 26;
+                const rotDeg = rawT * 520;
+                const scale = 1 + Math.sin(rawT * Math.PI) * 0.34;
+
+                flyingGroup.setAttribute(
+                    'transform',
+                    `translate(${x.toFixed(1)}, ${(y - flingLift).toFixed(1)}) rotate(${rotDeg.toFixed(0)}) scale(${scale.toFixed(3)})`
+                );
+
+                if (rawT < 1) {
+                    requestAnimationFrame(step);
+                } else {
+                    flyingGroup.remove();
+                    onComplete();
+                }
+            }
+
+            requestAnimationFrame(step);
+        }
+
+        /* 온라인: 다른 참가자가 한 이동을 내 화면에서 똑같이 재생 (게임 상태는 건드리지 않고 화면 연출만) */
+        function playRemoteMoveAnimation(ev) {
+            if (!ev || state.mode !== 'online' || state.gameOver) return;
+            if (ev.team === state.myTeam) return;
+            // 이미 최종 상태가 도착했다면(순서 역전) 연출을 건너뜀
+            if ((ev.rev || 0) < (state.rev || 0)) return;
+            const svg = document.getElementById('yutBoardSvg');
+            if (!svg || !Array.isArray(ev.path) || ev.path.length === 0) return;
+            if (state.remoteAnimating) return;
+            // 다른 탭을 보고 있으면(화면이 숨겨져 애니메이션이 멈춤) 연출은 건너뛰고 상태만 반영
+            if (document.hidden) return;
+
+            state.remoteAnimating = true;
+            const safetyTimer = setTimeout(() => { state.remoteAnimating = false; }, 4500);
+            const done = () => {
+                clearTimeout(safetyTimer);
+                state.remoteAnimating = false;
+            };
+
+            const fakeGroup = {
+                type: ev.pieceType,
+                pieces: new Array(Math.max(1, ev.count || 1)).fill(null),
+                dest: { path: ev.path }
+            };
+
+            const holdGhost = (ev.kind === 'normal' || ev.kind === undefined || ev.kind === null);
+            animatePiecePath(fakeGroup, ev.team, (mover) => {
+                if (mover) holdRemoteGhost(mover);
+                if (ev.kind === 'heaven') {
+                    playBonusSound();
+                    animateHeavenAscension(HEAVEN_NODE, null, ev.team, fakeGroup.pieces.length, done);
+                } else if (ev.kind === 'hell') {
+                    playFailSound();
+                    animateHellPitDrop(HELL_NODE, null, ev.team, fakeGroup.pieces.length, done);
+                } else if (ev.kind === 'churak' && ev.churakTo !== null && ev.churakTo !== undefined) {
+                    // 추락 칸에 잠시 멈춰 떨리다가 아래 칸으로 떨어짐
+                    const from = BOARD_NODES[ev.destPos];
+                    const tMeta = getTeamMeta(ev.team);
+                    const ghost = createEl('g', { class: 'churak-shaking' });
+                    drawPiece(ghost, tMeta, from.x, from.y, 17, fakeGroup.pieces.length, '#fb7185', 3);
+                    svg.appendChild(ghost);
+                    playFailSound();
+                    setTimeout(() => {
+                        ghost.remove();
+                        animateChurakFall(ev.destPos, ev.churakTo, ev.team, fakeGroup.pieces.length, done);
+                    }, 420);
+                } else {
+                    if (ev.kind === 'goal') playBonusSound(); else playMoveSound();
+                    done();
+                }
+            }, holdGhost);
+        }
+
+        let remoteGhostEl = null;
+        let remoteGhostTimer = null;
+        function clearRemoteGhost() {
+            if (remoteGhostTimer) { clearTimeout(remoteGhostTimer); remoteGhostTimer = null; }
+            if (remoteGhostEl) { try { remoteGhostEl.remove(); } catch (e) {} remoteGhostEl = null; }
+        }
+        function holdRemoteGhost(el) {
+            clearRemoteGhost();
+            remoteGhostEl = el;
+            remoteGhostTimer = setTimeout(clearRemoteGhost, 3000);
+        }
+
+        function executeMoveGroup(group) {
+            if (state.isAnimating || state.gameOver) return;
+            const moveIdx = state.pendingMoves.findIndex(m => m.id === state.selectedMoveId);
+            if (moveIdx === -1) return;
+
+            const usedMove = state.pendingMoves[moveIdx];
+            state.pendingMoves.splice(moveIdx, 1);
+
+            const team = state.currentTurn;
+            const teamName = getTeamMeta(team).name;
+            const count = group.pieces.length;
+            const countLabel = count > 1 ? `업힌 말 ${count}개` : '말';
+
+            state.isAnimating = true;
+            state.selectedMoveId = null;
+            state.selectedPieceKey = null;
+
+            renderAll();
+
+            // 온라인: 다른 참가자 화면에서도 같은 이동 연출을 재생하도록 연출 정보를 먼저 보냅니다.
+            if (state.mode === 'online' && window.broadcastMoveAnim) {
+                const destPos = group.dest.pos;
+                let animKind = 'normal';
+                let churakTo = null;
+                if (group.dest.status === 'goal') animKind = 'goal';
+                else if (destPos === HEAVEN_NODE) animKind = 'heaven';
+                else if (destPos === HELL_NODE) animKind = 'hell';
+                else if (CHURAK_MAP[destPos] !== undefined) { animKind = 'churak'; churakTo = CHURAK_MAP[destPos]; }
+                window.broadcastMoveAnim({
+                    team,
+                    count,
+                    pieceType: group.type,
+                    path: group.dest.path || [],
+                    kind: animKind,
+                    destPos: destPos ?? null,
+                    churakTo,
+                    rev: state.rev || 0
+                });
+            }
+
+            animatePiecePath(group, team, () => {
+                let capturedCount = 0;
+
+                if (group.dest.status === 'goal') {
+                    group.pieces.forEach(p => {
+                        p.status = 'goal';
+                        p.pos = null;
+                        p.prevPos = null;
+                    });
+                    state.isAnimating = false;
+                    playBonusSound();
+                    addLog(`🎉 ${teamName}의 ${countLabel}이(가) [${usedMove.name}]로 완주했습니다!`);
+                } else if (group.dest.pos === HEAVEN_NODE) {
+                    const heavenPieces = [...group.pieces];
+                    const heavenPrevPos = group.dest.prevPos;
+                    playBonusSound();
+                    animateHeavenAscension(HEAVEN_NODE, heavenPrevPos, team, count, () => {
+                        heavenPieces.forEach(p => {
+                            p.status = 'goal';
+                            p.pos = null;
+                            p.prevPos = null;
+                        });
+                        state.isAnimating = false;
+                        addLog(`👼 ${teamName}의 ${countLabel}이(가) [${usedMove.name}]로 [천국]에 도착하여 승천하며 완주했습니다!`);
+                        finishSpecialOutcome();
+                    });
+                    return;
+                } else if (group.dest.pos === HELL_NODE) {
+                    const hellPieces = [...group.pieces];
+                    const hellPrevPos = group.dest.prevPos;
+                    playFailSound();
+                    animateHellPitDrop(HELL_NODE, hellPrevPos, team, count, () => {
+                        hellPieces.forEach(p => {
+                            p.status = 'waiting';
+                            p.pos = null;
+                            p.prevPos = null;
+                        });
+                        state.isAnimating = false;
+                        addLog(`🔥 ${teamName}의 ${countLabel}이(가) [${usedMove.name}]로 [지옥] 구덩이에 빠져 처음으로 돌아갔습니다!`);
+                        finishSpecialOutcome();
+                    });
+                    return;
+                } else {
+                    let targetPos = group.dest.pos;
+                    let targetPrevPos = group.dest.prevPos;
+                    let fellByChurak = false;
+                    const initialPos = targetPos;
+
+                    if (CHURAK_MAP[initialPos] !== undefined) {
+                        targetPos = CHURAK_MAP[initialPos];
+                        targetPrevPos = guessPrevOf(targetPos);
+                        fellByChurak = true;
+                    }
+
+                    const finalizeLanding = () => {
+                        const oppPiecesAtTarget = [];
+                        for (let t = 0; t < state.playerCount; t++) {
+                            if (t === team) continue;
+                            state.pieces[t].forEach(p => {
+                                if (p.status === 'board' && p.pos === targetPos) {
+                                    oppPiecesAtTarget.push(p);
+                                }
+                            });
+                        }
+                        let knockoutInfo = null;
+                        if (oppPiecesAtTarget.length > 0) {
+                            capturedCount = oppPiecesAtTarget.length;
+                            const prevFrom = fellByChurak ? initialPos : (group.dest.prevPos ?? guessPrevOf(targetPos));
+                            knockoutInfo = {
+                                pos: targetPos,
+                                prevPos: prevFrom,
+                                oppTeam: oppPiecesAtTarget[0].team,
+                                count: capturedCount
+                            };
+                            oppPiecesAtTarget.forEach(op => {
+                                op.status = 'waiting';
+                                op.pos = null;
+                                op.prevPos = null;
+                            });
+                        }
+
+                        const friendlyAtTarget = state.pieces[team].filter(
+                            p => p.status === 'board' && p.pos === targetPos && !group.pieces.includes(p)
+                        );
+
+                        group.pieces.forEach(p => {
+                            p.status = 'board';
+                            p.pos = targetPos;
+                            p.prevPos = targetPrevPos;
+                        });
+
+                        state.isAnimating = false;
+
+                        if (capturedCount > 0) {
+                            playCaptureSound();
+                            const isCaptureBonusAllowed = usedMove.code !== 'YUT' && usedMove.code !== 'MO';
+                            if (isCaptureBonusAllowed) {
+                                state.throwsLeft += 1;
+                                resetTurnTimer();
+                                addLog(`⚔️ ${teamName}이(가) [${usedMove.name}]로 상대 말 ${capturedCount}개를 잡고 윷을 한 번 더 던집니다! (남은 기회 ${state.throwsLeft}회)`);
+                            } else {
+                                addLog(`⚔️ ${teamName}이(가) [${usedMove.name}]로 상대 말 ${capturedCount}개를 잡았습니다! (${usedMove.name} 보너스로 진행)`);
+                            }
+                        } else if (friendlyAtTarget.length > 0) {
+                            playMoveSound();
+                            const totalStack = friendlyAtTarget.length + count;
+                            addLog(`🤝 ${teamName}이(가) [${usedMove.name}]로 말을 업었습니다! (총 ${totalStack}개 합체)`);
+                        } else if (fellByChurak) {
+                            playMoveSound();
+                            addLog(`🪂 ${teamName}의 ${countLabel}이(가) [${usedMove.name}]로 추락 칸에 멈춰 아래 칸으로 떨어졌습니다!`);
+                        } else {
+                            playMoveSound();
+                            const actionWord = group.type === 'waiting' ? '출발시켰습니다' : '이동했습니다';
+                            addLog(`${teamName}의 ${countLabel}이(가) [${usedMove.name}]로 ${actionWord}.`);
+                        }
+
+                        const goalCount = state.pieces[team].filter(p => p.status === 'goal').length;
+                        if (goalCount === 4) {
+                            state.gameOver = true;
+                            renderAll();
+                            if (state.mode === 'online' && window.syncOnlineRoomState) {
+                                window.syncOnlineRoomState({ type: 'MOVE', byTeam: team, knockout: knockoutInfo });
+                            }
+                            if (knockoutInfo) {
+                                animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
+                            }
+                            showWinModal(team);
+                            return;
+                        }
+
+                        if (state.throwsLeft === 0 && !hasAnyValidMove(team)) {
+                            renderAll();
+                            if (knockoutInfo) {
+                                animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
+                                // 곧바로 차례가 넘어가며 동기화되므로, 잡기 연출 정보를 그 동기화에 함께 실어 보냅니다.
+                                if (state.mode === 'online') {
+                                    state.lastAction = { type: 'MOVE', byTeam: team, knockout: knockoutInfo, id: `${Date.now()}_${Math.random()}` };
+                                }
+                            }
+                            setTimeout(() => {
+                                if (state.pendingMoves.length > 0) {
+                                    addLog(`${teamName}의 남은 패로 이동할 수 있는 말이 없어 차례를 넘깁니다.`);
+                                }
+                                switchTurn();
+                            }, 750);
+                            return;
+                        }
+
+                        renderAll();
+                        if (state.mode === 'online' && window.syncOnlineRoomState) {
+                            window.syncOnlineRoomState({ type: 'MOVE', byTeam: team, knockout: knockoutInfo });
+                        }
+                        if (knockoutInfo) {
+                            animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
+                        }
+
+                        if (state.mode === 'ai' && team === 1 && !state.gameOver) {
+                            setTimeout(runAiStep, 700);
+                        }
+                        if (state.autoPlaying && !state.gameOver) {
+                            setTimeout(autoPlayStep, 650);
+                        }
+                    };
+
+                    if (fellByChurak) {
+                        group.pieces.forEach(p => {
+                            p.status = 'board';
+                            p.pos = initialPos;
+                            p.prevPos = group.dest.prevPos;
+                        });
+                        state.isAnimating = true;
+                        playFailSound();
+                        renderAll();
+
+                        const svg = document.getElementById('yutBoardSvg');
+                        svg.querySelectorAll('.board-piece-node').forEach(el => {
+                            if (Number(el.getAttribute('data-pos')) === initialPos && Number(el.getAttribute('data-team')) === team) {
+                                el.classList.add('churak-shaking');
+                            }
+                        });
+
+                        setTimeout(() => {
+                            animateChurakFall(initialPos, targetPos, team, count, () => {
+                                finalizeLanding();
+                            });
+                        }, 420);
+                        return;
+                    }
+
+                    finalizeLanding();
+                }
+
+                if (group.dest.status === 'goal') {
+                    finishSpecialOutcome();
+                }
+            });
+        }
+
+        function finishSpecialOutcome() {
+            const team = state.currentTurn;
+            const teamName = getTeamMeta(team).name;
+            const goalCount = state.pieces[team].filter(p => p.status === 'goal').length;
+
+            if (goalCount === 4) {
+                state.gameOver = true;
+                renderAll();
+                if (state.mode === 'online' && window.syncOnlineRoomState) {
+                    window.syncOnlineRoomState({ type: 'MOVE', byTeam: team });
+                }
+                showWinModal(team);
+                return;
+            }
+
+            if (state.throwsLeft === 0 && !hasAnyValidMove(team)) {
+                renderAll();
+                setTimeout(() => {
+                    if (state.pendingMoves.length > 0) {
+                        addLog(`${teamName}의 남은 패로 이동할 수 있는 말이 없어 차례를 넘깁니다.`);
+                    }
+                    switchTurn();
+                }, 650);
+                return;
+            }
+
+            if (state.pendingMoves.length > 0 && !state.selectedMoveId) {
+                state.selectedMoveId = state.pendingMoves[0].id;
+            }
+
+            renderAll();
+
+            if (state.mode === 'online' && window.syncOnlineRoomState) {
+                window.syncOnlineRoomState({ type: 'MOVE', byTeam: team });
+            }
+
+            if (state.mode === 'ai' && team === 1 && !state.gameOver) {
+                setTimeout(runAiStep, 700);
+            }
+            if (state.autoPlaying && !state.gameOver) {
+                setTimeout(autoPlayStep, 650);
+            }
+        }
+
+        /* ==========================================================================
+           6-1. 제한 시간 (차례 시작 / 마지막 윷 던진 뒤 45초, 10초 전부터 화면 표시)
+           - 시간이 지나면 남은 던지기 기회는 포기하고, 가진 패를 자동으로 모두 쓴 뒤 차례를 넘깁니다.
+           - 온라인에서는 현재 차례인 사람의 기기가 시간을 재고 자동 진행하며,
+             다른 참가자 화면에는 상태 동기화로 남은 시간이 함께 전달됩니다.
+           ========================================================================== */
+        let TURN_LIMIT_MS = 45000;
+        const TURN_WARN_MS = 10000;
+        let lastTimerSecond = null;
+
+        function resetTurnTimer() {
+            state.timerDeadline = Date.now() + TURN_LIMIT_MS;
+        }
+
+        function isTimerOwner() {
+            if (state.mode === 'ai') return state.currentTurn === 0;
+            if (state.mode === 'online') return state.currentTurn === state.myTeam;
+            return true;
+        }
+
+        function timerIsRunning() {
+            if (state.gameOver || state.autoPlaying) return false;
+            if (state.timerDeadline === null || state.timerDeadline === undefined) return false;
+            if (state.mode === 'ai' && state.currentTurn !== 0) return false;
+            return true;
+        }
+
+        function chooseAutoMove(team) {
+            let best = null;
+            let bestScore = -Infinity;
+            for (const move of state.pendingMoves) {
+                for (const g of getMovableGroups(team, move.steps)) {
+                    let score = 0;
+                    if (g.dest.status === 'goal' || g.dest.pos === HEAVEN_NODE) {
+                        score += 125 * g.pieces.length;
+                    } else if (g.dest.pos === HELL_NODE) {
+                        score -= 130 * g.pieces.length;
+                    } else {
+                        const rawPos = g.dest.pos;
+                        const tPos = CHURAK_MAP[rawPos] !== undefined ? CHURAK_MAP[rawPos] : rawPos;
+                        let oppCount = 0;
+                        for (let t = 0; t < state.playerCount; t++) {
+                            if (t === team) continue;
+                            oppCount += state.pieces[t].filter(p => p.status === 'board' && p.pos === tPos).length;
+                        }
+                        const ownCount = state.pieces[team].filter(p => p.status === 'board' && p.pos === tPos && !g.pieces.includes(p)).length;
+                        if (CHURAK_MAP[rawPos] !== undefined) score -= (rawPos === 27 ? 55 : 22);
+                        if (oppCount > 0) score += 95 * oppCount;
+                        if (ownCount > 0) score += 35;
+                        if (tPos === 5 || tPos === 10 || tPos === 22) score += 28;
+                        if (g.type === 'waiting') score += 18;
+                        score += move.steps * 3;
+                    }
+                    if (score > bestScore) {
+                        bestScore = score;
+                        best = { move, group: g };
+                    }
+                }
+            }
+            return best;
+        }
+
+        function autoPlayStep() {
+            if (!state.autoPlaying) return;
+            if (state.gameOver) {
+                state.autoPlaying = false;
+                return;
+            }
+            if (state.isAnimating) {
+                setTimeout(autoPlayStep, 300);
+                return;
+            }
+            const team = state.currentTurn;
+            state.throwsLeft = 0; // 시간 초과: 남은 던지기 기회는 사라짐
+
+            const best = state.pendingMoves.length > 0 ? chooseAutoMove(team) : null;
+            if (!best) {
+                if (state.pendingMoves.length > 0) {
+                    addLog(`${getTeamMeta(team).name}의 남은 패로 이동할 수 있는 말이 없어 차례를 넘깁니다.`);
+                }
+                switchTurn(); // autoPlaying 해제 + 새 타이머
+                return;
+            }
+
+            state.selectedMoveId = best.move.id;
+            state.selectedPieceKey = best.group.type === 'waiting' ? 'waiting' : `board-${best.group.rep.pos}`;
+            renderAll();
+            setTimeout(() => {
+                if (!state.autoPlaying || state.gameOver) return;
+                executeMoveGroup(best.group);
+            }, 350);
+        }
+
+        function handleTurnTimeout() {
+            if (state.gameOver || state.autoPlaying) return;
+            if (state.isAnimating) {
+                state.timerDeadline = Date.now() + 400; // 연출이 끝난 뒤 다시 확인
+                return;
+            }
+            const team = state.currentTurn;
+            // 던지기 게이지를 누르고 있던 중이라면 던지지 않고 조용히 취소
+            if (gaugeState.charging) {
+                gaugeState.charging = false;
+                if (gaugeState.rafId) {
+                    cancelAnimationFrame(gaugeState.rafId);
+                    gaugeState.rafId = null;
+                }
+                updateGaugeVisual(0);
+            }
+            addLog(`⏰ ${getTeamMeta(team).name}이(가) 제한 시간(${Math.round(TURN_LIMIT_MS / 1000)}초)을 넘겨 자동으로 진행합니다.`);
+            playFailSound();
+            const needsAutoThrow = state.pendingMoves.length === 0 && state.throwsLeft > 0;
+            state.autoPlaying = true;
+            state.timerDeadline = null;
+            state.selectedMoveId = null;
+            state.selectedPieceKey = null;
+            renderAll();
+            if (needsAutoThrow) {
+                // 아직 윷을 한 번도 던지지 않았다면 대신 한 번 던져 줍니다.
+                addLog(`🎲 ${getTeamMeta(team).name}이(가) 윷을 던지지 않아 대신 던집니다.`);
+                const autoThrow = () => {
+                    if (!state.autoPlaying || state.gameOver) return;
+                    if (state.isAnimating) { setTimeout(autoThrow, 250); return; }
+                    performThrow();
+                };
+                setTimeout(autoThrow, 500);
+            } else {
+                setTimeout(autoPlayStep, 400);
+            }
+        }
+
+        function timerTick() {
+            const badge = document.getElementById('turnTimerBadge');
+            const textEl = document.getElementById('turnTimerText');
+            if (!badge || !textEl) return;
+
+            if (!timerIsRunning()) {
+                badge.classList.add('hidden');
+                lastTimerSecond = null;
+                return;
+            }
+
+            const remain = state.timerDeadline - Date.now();
+            if (remain <= TURN_WARN_MS) {
+                const secs = Math.max(0, Math.ceil(remain / 1000));
+                const teamName = getTeamMeta(state.currentTurn).name;
+                const mine = state.mode === 'online' ? state.currentTurn === state.myTeam : true;
+                textEl.textContent = `${teamName} ${secs}초 남음`;
+                badge.classList.remove('hidden');
+                badge.classList.toggle('animate-pulse', secs <= 5);
+                badge.style.background = secs <= 5 ? '#991b1b' : '#b8332a';
+                if (secs !== lastTimerSecond) {
+                    lastTimerSecond = secs;
+                    if (mine && secs > 0 && secs <= 5) playTone(880, 'square', 0.06, 0.07, 0);
+                }
+            } else {
+                badge.classList.add('hidden');
+                lastTimerSecond = null;
+            }
+
+            if (remain <= 0 && isTimerOwner()) {
+                handleTurnTimeout();
+            }
+        }
+
+        setInterval(timerTick, 200);
+
+        /* ==========================================================================
+           7. AI 전략 엔진 (청팀)
+           ========================================================================== */
+        function runAiStep() {
+            if (state.gameOver || state.currentTurn !== 1 || state.isAnimating) return;
+
+            if (state.throwsLeft > 0) {
+                performThrow();
+                return;
+            }
+
+            if (state.pendingMoves.length === 0) {
+                switchTurn();
+                return;
+            }
+
+            let bestMove = null;
+            let bestGroup = null;
+            let bestScore = -9999;
+
+            for (const move of state.pendingMoves) {
+                const groups = getMovableGroups(1, move.steps);
+                for (const g of groups) {
+                    let score = 0;
+                    if (g.dest.status === 'goal' || g.dest.pos === HEAVEN_NODE) {
+                        score += 125 * g.pieces.length;
+                    } else if (g.dest.pos === HELL_NODE) {
+                        score -= 130 * g.pieces.length;
+                    } else {
+                        const rawPos = g.dest.pos;
+                        const tPos = CHURAK_MAP[rawPos] !== undefined ? CHURAK_MAP[rawPos] : rawPos;
+                        const oppCount = state.pieces[0].filter(p => p.status === 'board' && p.pos === tPos).length;
+                        const ownCount = state.pieces[1].filter(p => p.status === 'board' && p.pos === tPos).length;
+
+                        if (CHURAK_MAP[rawPos] !== undefined) score -= (rawPos === 27 ? 55 : 22);
+                        if (oppCount > 0) score += 95 * oppCount;
+                        if (ownCount > 0) score += 35;
+                        if (tPos === 5 || tPos === 10 || tPos === 22) score += 28;
+                        if (g.type === 'waiting') score += 18;
+                        score += move.steps * 3;
+                    }
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestMove = move;
+                        bestGroup = g;
+                    }
+                }
+            }
+
+            if (bestMove && bestGroup) {
+                state.selectedMoveId = bestMove.id;
+                state.selectedPieceKey = bestGroup.type === 'waiting' ? 'waiting' : `board-${bestGroup.rep.pos}`;
+                renderAll();
+                setTimeout(() => {
+                    executeMoveGroup(bestGroup);
+                }, 500);
+            } else {
+                switchTurn();
+            }
+        }
+
+        /* ==========================================================================
+           8. UI 및 SVG 한지 윷놀이판 렌더링
+           ========================================================================== */

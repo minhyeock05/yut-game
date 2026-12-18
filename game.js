@@ -1,0 +1,274 @@
+/* ==========================================================================
+           1. 효과음 합성 엔진 (Web Audio API - 외부 파일 불필요)
+           ========================================================================== */
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundToggleBtn').textContent = soundEnabled ? '🔊 효과음 켜짐' : '🔇 효과음 꺼짐';
+        }
+
+        function playTone(freq, type, duration, vol = 0.15, delay = 0) {
+            if (!soundEnabled) return;
+            try {
+                ensureAudio();
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(audioCtx.currentTime + delay);
+                osc.stop(audioCtx.currentTime + delay + duration);
+            } catch (e) { /* 오디오 차단 무시 */ }
+        }
+
+        function playWoodSound() {
+            [0, 0.08, 0.16, 0.24].forEach((d, idx) => {
+                playTone(260 + idx * 55, 'triangle', 0.11, 0.18, d);
+            });
+        }
+
+        function playMoveSound() {
+            playTone(340, 'sine', 0.12, 0.15, 0);
+        }
+
+        function playCaptureSound() {
+            playTone(523.25, 'triangle', 0.14, 0.2, 0);
+            playTone(659.25, 'triangle', 0.14, 0.2, 0.1);
+            playTone(783.99, 'triangle', 0.22, 0.22, 0.2);
+        }
+
+        function playBonusSound() {
+            playTone(587.33, 'sine', 0.15, 0.18, 0);
+            playTone(880, 'sine', 0.25, 0.2, 0.12);
+        }
+
+        function playFailSound() {
+            playTone(320, 'sawtooth', 0.16, 0.16, 0);
+            playTone(230, 'sawtooth', 0.28, 0.18, 0.14);
+        }
+
+        function createEl(tag, attrs = {}) {
+            const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+            for (const [k, v] of Object.entries(attrs)) {
+                el.setAttribute(k, v);
+            }
+            return el;
+        }
+
+        function renderAll() {
+            renderBoard();
+            renderBoardCorners();
+            renderControls();
+        }
+
+        function renderControls() {
+            const tMeta = getTeamMeta(state.currentTurn);
+            const teamName = tMeta.name;
+            const isHumanTurn = canLocalUserAct();
+
+            const throwBtn = document.getElementById('throwBtn');
+            if (!throwBtn) return;
+
+            const baseBtnLayout = 'row-span-2 w-full h-full px-3 py-2.5 rounded-xl font-extrabold text-sm sm:text-base flex items-center justify-center text-center leading-snug select-none';
+
+            if (state.gameOver) {
+                throwBtn.disabled = true;
+                throwBtn.innerHTML = '<span class="pointer-events-none select-none">게임 종료</span>';
+                throwBtn.className = `${baseBtnLayout} text-white/70 bg-stone-400 cursor-not-allowed`;
+            } else if (!isHumanTurn) {
+                throwBtn.disabled = true;
+                const waitingOpponentText = state.autoPlaying
+                    ? '시간 초과<br>자동 진행 중...'
+                    : state.mode === 'online'
+                    ? `${escapeHtml(teamName)} 차례<br>기다리는 중...`
+                    : (state.mode === 'ai' && state.currentTurn !== 0 ? escapeHtml(getTeamMeta(state.currentTurn).name) + '(AI)<br>생각 중...' : '진행 중...');
+                throwBtn.innerHTML = `<span class="pointer-events-none select-none">${waitingOpponentText}</span>`;
+                throwBtn.className = `${baseBtnLayout} text-white bg-stone-500/80 cursor-not-allowed`;
+            } else if (state.throwsLeft > 0 && !state.isAnimating) {
+                throwBtn.disabled = false;
+                throwBtn.innerHTML = `<span class="pointer-events-none select-none">${escapeHtml(teamName)} 윷 던지기!</span>`;
+                throwBtn.className = `${baseBtnLayout} text-white shadow-lg border-b-4 transition cursor-pointer touch-none ${tMeta.bgClass} ${tMeta.hoverClass} ${tMeta.borderClass}`;
+            } else {
+                throwBtn.disabled = true;
+                const waitLabel = state.isAnimating ? '윷가락 날아가는 중...' : '말을 선택해<br>이동하세요';
+                throwBtn.innerHTML = `<span class="pointer-events-none select-none">${waitLabel}</span>`;
+                throwBtn.className = `${baseBtnLayout} text-[#6b533e] bg-[#dfd0b4] border border-[#c7b08b] cursor-not-allowed`;
+            }
+
+            const movesContainer = document.getElementById('pendingMovesContainer');
+            if (movesContainer) {
+                movesContainer.innerHTML = '';
+                if (state.pendingMoves.length === 0) {
+                    movesContainer.innerHTML = '<span class="text-[11px] text-[#8c735b]">없음</span>';
+                } else {
+                    state.pendingMoves.forEach(m => {
+                        const isBonus = m.code === 'YUT' || m.code === 'MO';
+                        const isBackdo = m.code === 'BACKDO';
+                        const chip = document.createElement('span');
+                        chip.className = `px-2.5 py-0.5 rounded-lg text-xs font-extrabold border shadow-2xs ${
+                            isBonus
+                                ? 'bg-[#fff0ef] text-[#b8332a] border-[#c83e37]'
+                                : (isBackdo
+                                    ? 'bg-[#ebf4fd] text-[#1e4e79] border-[#235789]'
+                                    : 'bg-[#f3e6ce] text-[#2b211b] border-[#b89b72]')
+                        }`;
+                        chip.textContent = m.name;
+                        movesContainer.appendChild(chip);
+                    });
+                }
+            }
+        }
+
+        function renderTeamPickers() {
+            const og = document.getElementById('onlineTeamGrid');
+            if (og) {
+                og.innerHTML = '';
+                [0, 1, 2, 3].forEach(k => {
+                    const taken = setupSel.takenTeams.includes(k);
+                    const b = teamBtnEl(k, taken);
+                    b.classList.toggle('selected', setupSel.onlineTeam === k);
+                    b.onclick = () => { setupSel.onlineTeam = k; renderTeamPickers(); };
+                    og.appendChild(b);
+                });
+            }
+            const lg = document.getElementById('localTeamGrid');
+            if (lg) {
+                const together = setupSel.localOpp === 'together';
+                const cnt = Number(setupSel.localCount);
+                if (together) setupSel.localTeams = setupSel.localTeams.slice(0, cnt);
+                else setupSel.localTeams = setupSel.localTeams.slice(0, 1);
+                lg.innerHTML = '';
+                [0, 1, 2, 3].forEach(k => {
+                    const idx = setupSel.localTeams.indexOf(k);
+                    const b = teamBtnEl(k, false, together && idx >= 0 ? idx + 1 : 0);
+                    b.classList.toggle('selected', idx >= 0);
+                    b.onclick = () => {
+                        if (!together) { setupSel.localTeams = [k]; }
+                        else if (idx >= 0) { setupSel.localTeams.splice(idx, 1); }
+                        else if (setupSel.localTeams.length < cnt) { setupSel.localTeams.push(k); }
+                        renderTeamPickers();
+                    };
+                    lg.appendChild(b);
+                });
+                const lab = document.getElementById('localTeamLabel');
+                const hint = document.getElementById('localTeamHint');
+                if (lab) lab.textContent = together ? `참가할 팀 ${cnt}개를 골라주세요` : '내 팀을 골라주세요';
+                if (hint) hint.textContent = together
+                    ? `고른 순서(${setupSel.localTeams.length}/${cnt})대로 차례가 진행돼요.`
+                    : '상대 AI는 남은 팀 중에서 자동으로 정해져요.';
+            }
+        }
+
+        window.markTakenTeams = function (list) {
+            setupSel.takenTeams = Array.isArray(list) ? list.slice() : [];
+            if (setupSel.takenTeams.includes(setupSel.onlineTeam)) setupSel.onlineTeam = null;
+            renderTeamPickers();
+        };
+        renderTeamPickers();
+
+        function pickOpt(btn) {
+            const group = btn.dataset.group;
+            setupSel[group] = btn.dataset.value;
+            document.querySelectorAll(`[data-group="${group}"]`).forEach(b => b.classList.toggle('selected', b === btn));
+            if (group === 'localOpp') {
+                const wrap = document.getElementById('localCountWrap');
+                if (wrap) wrap.classList.toggle('hidden', btn.dataset.value !== 'together');
+            }
+            if (group === 'localOpp' || group === 'localCount') renderTeamPickers();
+        }
+
+        function setSetupTab(tab) {
+            ['local', 'online'].forEach(name => {
+                const panel = document.getElementById(`setupPanel_${name}`);
+                const tabBtn = document.getElementById(`setupTab_${name}`);
+                if (panel) panel.classList.toggle('hidden', name !== tab);
+                if (tabBtn) tabBtn.classList.toggle('active', name === tab);
+            });
+            if (tab === 'online') prefillNickname();
+            renderTeamPickers();
+            if (typeof setOnlineModalMessage === 'function') setOnlineModalMessage('');
+        }
+
+        function startLocalFromUI() {
+            if (setupSel.localOpp === 'ai') {
+                startNewGame('ai', { ruleset: setupSel.localRules, skins: setupSel.localTeams.slice(0, 1) });
+            } else {
+                const cnt = Number(setupSel.localCount);
+                if (setupSel.localTeams.length !== cnt) {
+                    const hint = document.getElementById('localTeamHint');
+                    if (hint) { hint.textContent = `팀을 ${cnt}개 골라주세요. (현재 ${setupSel.localTeams.length}개)`; hint.style.color = '#b8332a'; setTimeout(() => { hint.style.color = ''; renderTeamPickers(); }, 1800); }
+                    return;
+                }
+                startNewGame('pvp', { playerCount: cnt, ruleset: setupSel.localRules, skins: setupSel.localTeams.slice() });
+            }
+        }
+
+        function createOnlineRoomFromUI() {
+            if (window.createOnlineRoom) window.createOnlineRoom(Number(setupSel.onlineCount), setupSel.onlineRules);
+        }
+
+        /* ----- 설정 메뉴 (효과음 / 규칙 안내 / 새 게임) ----- */
+        function closeSettingsMenu() {
+            const menu = document.getElementById('settingsMenu');
+            if (menu) menu.classList.add('hidden');
+        }
+
+        function toggleSettingsMenu(ev) {
+            if (ev) ev.stopPropagation();
+            const menu = document.getElementById('settingsMenu');
+            if (menu) menu.classList.toggle('hidden');
+        }
+
+        function settingsOpenRules() {
+            closeSettingsMenu();
+            openRulesModal();
+        }
+
+        function settingsNewGame() {
+            closeSettingsMenu();
+            openModeModal();
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest || !e.target.closest('#settingsWrap')) closeSettingsMenu();
+        });
+
+        function openModeModal() {
+            document.getElementById('winModal').classList.add('hidden');
+            document.getElementById('modeModal').classList.remove('hidden');
+        }
+
+        function openRulesModal() {
+            document.getElementById('rulesModal').classList.remove('hidden');
+        }
+
+        function closeRulesModal() {
+            document.getElementById('rulesModal').classList.add('hidden');
+        }
+
+        window.onload = function () {
+            state.playerCount = 2;
+            applyRuleset(state.ruleset);
+            state.pieces = [0, 1, 2, 3].map(teamId =>
+                [0, 1, 2, 3].map(id => ({ id, team: teamId, status: 'waiting', pos: null, prevPos: null }))
+            );
+            state.turnStartPiecesSnapshot = clonePiecesSnapshot(state.pieces);
+            renderAll();
+            if (window.tryResumeOnlineSession) window.tryResumeOnlineSession();
+        };
