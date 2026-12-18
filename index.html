@@ -148,6 +148,22 @@
         .selectable-piece {
             cursor: pointer;
         }
+        /* 게임 시작 설정 모달 */
+        .setup-tab { flex: 1; padding: 9px 4px; border-radius: 10px; font-weight: 800; font-size: 13px; color: #6b533e; background: #eadcc0; border: 2px solid transparent; cursor: pointer; transition: .15s; }
+        .setup-tab.active { background: #4a321f; color: #fff; border-color: #8c6239; }
+        .setup-label { font-size: 12px; font-weight: 800; color: #2b211b; margin-bottom: 6px; text-align: left; }
+        .opt-btn { flex: 1; padding: 9px 6px; border-radius: 12px; border: 2px solid #cbb694; background: #fbf5ea; color: #3d2e24; font-weight: 800; font-size: 13px; line-height: 1.25; cursor: pointer; text-align: center; transition: .15s; }
+        .opt-btn small { display: block; font-weight: 500; font-size: 10px; color: #8c735b; margin-top: 2px; }
+        .opt-btn:hover { border-color: #8c6239; }
+        .team-btn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px 6px; border-radius: 12px; border: 2px solid #cbb694; background: #fbf5ea; color: #3d2e24; font-weight: 800; font-size: 11px; cursor: pointer; transition: .15s; }
+        .team-btn:hover { border-color: #8c6239; }
+        .team-btn.selected { background: #fff0ef; border-color: #c83e37; box-shadow: 0 0 0 3px rgba(200, 62, 55, .18); }
+        .team-btn:disabled { opacity: .35; cursor: not-allowed; filter: grayscale(1); }
+        .team-btn .ord { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 9999px; background: #2b211b; color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+        .opt-btn.selected { background: #fff0ef; border-color: #c83e37; box-shadow: 0 0 0 3px rgba(200, 62, 55, .18); color: #7c2d12; }
+        .opt-btn.selected small { color: #a3473f; }
+        .setup-start { width: 100%; padding: 12px; border-radius: 12px; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; border-bottom: 4px solid rgba(0,0,0,.25); transition: .15s; }
+        .setup-start:disabled { opacity: .6; cursor: not-allowed; }
         /* 추락 칸 도착 시 떨림 애니메이션 */
         @keyframes churakShake {
             0%, 100% { transform: translate(0, 0); }
@@ -204,45 +220,47 @@
     </style>
 </head>
 <body class="min-h-screen flex flex-col">
-    <!-- 상단 헤더 -->
-    <header class="w-full bg-[#4a321f] text-[#f9efe0] px-4 py-2.5 shadow-md border-b-2 border-[#8c6239]">
+    <!-- 상단 영역 (헤더 + 온라인 배너) -->
+    <div id="topChrome" class="sticky top-0 z-40">
+    <header class="w-full bg-[#4a321f] text-[#f9efe0] px-3 py-1 shadow-md border-b-2 border-[#8c6239]">
         <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-                <span class="text-xl sm:text-2xl">🎲</span>
-                <h1 class="text-lg sm:text-xl font-bold font-traditional tracking-wide">청사 윷놀이</h1>
+            <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-lg">🎲</span>
+                <h1 class="text-base sm:text-lg font-bold font-traditional tracking-wide whitespace-nowrap">청사 윷놀이</h1>
+                <span id="rulesetBadge" class="px-1.5 py-0.5 rounded-full bg-[#5b3e26] border border-[#8c6239] text-[10px] font-bold whitespace-nowrap"></span>
             </div>
-            <div class="flex items-center gap-1.5 sm:gap-2">
-                <button id="soundToggleBtn" onclick="toggleSound()" class="text-xs sm:text-sm font-medium border border-[#8c6239] transition px-2.5 py-1.5 rounded-lg bg-[#5b3e26] hover:bg-[#704d30]">
-                    🔊 효과음 켜짐
+            <div class="flex items-center gap-1.5">
+                <!-- 채팅 (온라인 대전 중에만 표시) -->
+                <button id="chatFab" onclick="toggleChat()" class="relative hidden items-center justify-center w-8 h-8 rounded-lg bg-[#5b3e26] hover:bg-[#704d30] border border-[#8c6239] text-base cursor-pointer" aria-label="채팅">
+                    💬
+                    <span id="chatUnreadBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#c83e37] text-white text-[10px] font-black leading-[18px] text-center border border-[#4a321f]">0</span>
                 </button>
-                <button onclick="openRulesModal()">
-                    <span class="text-xs sm:text-sm font-medium border border-[#8c6239] transition px-3 py-1.5 rounded-lg bg-[#5b3e26] hover:bg-[#704d30]">
-                        📜 규칙 안내
-                    </span>
-                </button>
-                <button onclick="openModeModal()" class="px-3 py-1.5 rounded-lg bg-[#b8332a] hover:bg-[#9e2a22] text-white text-xs sm:text-sm font-bold shadow transition">
-                    🔄 새 게임
-                </button>
+                <!-- 설정: 효과음 / 규칙 안내 / 새 게임 -->
+                <div id="settingsWrap" class="relative">
+                    <button onclick="toggleSettingsMenu(event)" class="px-2.5 h-8 rounded-lg bg-[#5b3e26] hover:bg-[#704d30] border border-[#8c6239] text-xs sm:text-sm font-bold cursor-pointer">⚙ 설정</button>
+                    <div id="settingsMenu" class="hidden absolute right-0 top-full mt-1.5 w-44 rounded-xl bg-[#fbf5ea] border-2 border-[#8c6239] shadow-2xl overflow-hidden text-[#2b211b]">
+                        <button id="soundToggleBtn" onclick="toggleSound()" class="w-full text-left px-3 py-2.5 text-sm font-semibold hover:bg-[#f3e6ce] cursor-pointer">🔊 효과음 켜짐</button>
+                        <button onclick="settingsOpenRules()" class="w-full text-left px-3 py-2.5 text-sm font-semibold hover:bg-[#f3e6ce] border-t border-[#e6d5b8] cursor-pointer">📜 규칙 안내</button>
+                        <button onclick="settingsNewGame()" class="w-full text-left px-3 py-2.5 text-sm font-bold text-[#b8332a] hover:bg-[#fff0ef] border-t border-[#e6d5b8] cursor-pointer">🔄 새 게임</button>
+                    </div>
+                </div>
             </div>
         </div>
     </header>
 
     <!-- 온라인 대전 상태 배너 -->
-    <div id="onlineStatusBar" class="hidden w-full bg-[#3a2a1e] text-[#f7e6c4] px-4 py-2 border-b border-[#8c6239] text-xs sm:text-sm">
-        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-2 py-0.5 rounded bg-[#b8332a] text-white font-bold">🌐 온라인 대전</span>
-                <span>방 코드: <strong id="onlineRoomCodeText" class="text-amber-300 tracking-wider select-all">------</strong></span>
-                <button onclick="copyRoomCode()" class="px-2 py-0.5 rounded bg-[#5b3e26] hover:bg-[#704d30] border border-[#8c6239] text-[11px] font-bold transition cursor-pointer">
-                    📋 코드 복사
-                </button>
-                <span id="copyToast" class="hidden text-[11px] text-emerald-300 font-bold">복사됨!</span>
-            </div>
-            <div class="flex items-center gap-2">
-                <span id="onlineRoleBadge" class="px-2 py-0.5 rounded bg-[#235789] text-white font-bold">내 진영 확인 중</span>
-                <span id="onlineConnectionStatus" class="text-amber-200 font-medium">상대방 입장 대기 중...</span>
-            </div>
+    <div id="onlineStatusBar" class="hidden w-full bg-[#3a2a1e] text-[#f7e6c4] px-3 py-0.5 border-b border-[#8c6239] text-[11px] sm:text-xs">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center gap-x-1.5 gap-y-0">
+            <span class="px-1.5 rounded bg-[#b8332a] text-white font-bold">🌐 온라인</span>
+            <span>코드 <strong id="onlineRoomCodeText" class="text-amber-300 tracking-wider select-all">------</strong></span>
+            <button onclick="copyRoomCode()" class="px-1.5 rounded bg-[#5b3e26] hover:bg-[#704d30] border border-[#8c6239] text-[10px] font-bold transition cursor-pointer">
+                📋 복사
+            </button>
+            <span id="copyToast" class="hidden text-[10px] text-emerald-300 font-bold">복사됨!</span>
+            <span id="onlineRoleBadge" class="px-1.5 rounded bg-[#235789] text-white font-bold">내 진영 확인 중</span>
+            <span id="onlineConnectionStatus" class="w-full sm:w-auto truncate text-amber-200 font-medium leading-tight">상대방 입장 대기 중...</span>
         </div>
+    </div>
     </div>
 
     <!-- 메인 게임 영역 -->
@@ -275,12 +293,16 @@
                 <div id="boardCornerTeam1" class="w-full sm:w-auto shrink-0"></div>
             </div>
 
+            <!-- 4인 모드일 때 판 아래쪽에 표시되는 황팀 대기석 -->
+            <div id="boardCornerTeam3" class="hidden w-full max-w-[420px]"></div>
+
             <!-- 윷놀이판 바로 아래: 좌측(상단 게이지 바 + 하단 보유한 윷 패), 우측(윷 던지기 버튼) -->
             <div class="w-full max-w-[420px] grid grid-cols-[1.35fr_1fr] grid-rows-2 gap-2 items-stretch">
                 <!-- 좌측 상단: 파워 게이지 바 -->
                 <div class="relative px-3 py-2 rounded-xl bg-[#fbf5ea]/95 border border-[#cbb694] shadow-xs flex items-center">
                     <!-- 게이지 위에 작게 표기되는 Good / Bad 판정 라벨 -->
                     <span id="gaugeFeedbackLabel" class="hidden absolute -top-2.5 right-3 px-1.5 py-0.2 rounded text-[10px] font-black tracking-tight shadow-xs pointer-events-none select-none"></span>
+                    <span id="gaugeOriginalNote" class="hidden text-[11px] font-bold text-[#6b533e] leading-tight">전통 규칙 · 버튼을 눌러 바로 던져요</span>
                     <div id="yutGaugeTrack" class="relative w-full h-3.5 rounded-full bg-stone-200 border border-stone-300 overflow-hidden">
                         <!-- 실시간 게이지 채움 바 (연한 노란색) -->
                         <div id="yutGaugeFill" class="h-full bg-amber-200 transition-none" style="width: 0%;"></div>
@@ -300,7 +322,7 @@
                     onpointerleave="cancelGaugeCharge(event)"
                     onpointercancel="cancelGaugeCharge(event)"
                     class="row-span-2 w-full h-full px-3 py-2.5 rounded-xl font-extrabold text-sm sm:text-base text-white bg-[#c83e37] hover:bg-[#b0322b] active:scale-[0.99] shadow-lg border-b-4 border-[#8c231e] transition cursor-pointer touch-none select-none flex items-center justify-center text-center leading-snug">
-                    <span class="pointer-events-none select-none">홍팀 윷 던지기!</span>
+                    <span class="pointer-events-none select-none">윷 던지기!</span>
                 </button>
 
                 <!-- 좌측 하단: 보유한 윷 패 -->
@@ -313,56 +335,138 @@
         </section>
     </main>
 
-    <!-- 게임 모드 선택 모달 -->
+    <!-- 제한 시간: 마지막 윷을 던진 뒤 45초, 10초 남았을 때만 표시 -->
+    <div id="turnTimerBadge" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-30 px-5 py-2 rounded-full bg-[#b8332a] text-white text-base font-black shadow-2xl border-2 border-[#ffd166] pointer-events-none select-none">
+        ⏱ <span id="turnTimerText"></span>
+    </div>
+
+    <!-- 온라인 채팅 (온라인 대전 중에만 표시) -->
+    <div id="chatPanel" class="hidden fixed right-2 top-12 z-30 w-[min(86vw,290px)] h-[min(47vh,315px)] flex-col rounded-2xl bg-[#fbf5ea] border-2 border-[#8c6239] shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-3 py-2 bg-[#4a321f] text-[#f9efe0]">
+            <span class="text-sm font-bold font-traditional">💬 대국 채팅</span>
+            <button onclick="toggleChat()" class="w-6 h-6 rounded-full bg-[#5b3e26] hover:bg-[#704d30] text-xs font-bold cursor-pointer" aria-label="채팅 닫기">✕</button>
+        </div>
+        <div id="chatMessages" class="flex-1 overflow-y-auto px-3 py-2 space-y-1.5 text-xs" style="user-select:text;-webkit-user-select:text;">
+            <p id="chatEmptyHint" class="text-center text-[11px] text-[#8c735b] py-6">아직 메시지가 없어요.<br>인사를 건네 보세요! 👋</p>
+        </div>
+        <div class="flex items-center justify-between gap-1 px-2 pt-1.5 bg-[#f3e6ce] border-t border-[#d6c19c]">
+            <button onclick="sendChatQuick('👏')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-base cursor-pointer">👏</button>
+            <button onclick="sendChatQuick('😂')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-base cursor-pointer">😂</button>
+            <button onclick="sendChatQuick('😭')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-base cursor-pointer">😭</button>
+            <button onclick="sendChatQuick('🔥')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-base cursor-pointer">🔥</button>
+            <button onclick="sendChatQuick('👍')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-base cursor-pointer">👍</button>
+            <button onclick="sendChatQuick('한 번 더!')" class="flex-[2] py-1 rounded-lg hover:bg-[#e6d5b8] text-[11px] font-bold text-[#6b533e] cursor-pointer">한 번 더!</button>
+        </div>
+        <form id="chatForm" class="flex items-center gap-1.5 px-2 py-2 bg-[#f3e6ce]" onsubmit="return submitChat(event)">
+            <input id="chatInput" type="text" maxlength="100" autocomplete="off" placeholder="메시지 입력 (최대 100자)"
+                class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-[#bfa47a] text-xs text-[#2b211b] focus:outline-none focus:ring-2 focus:ring-[#8c6239]" style="user-select:text;-webkit-user-select:text;" />
+            <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#7c5836] hover:bg-[#634529] text-white text-xs font-bold cursor-pointer shrink-0">전송</button>
+        </form>
+    </div>
+
+    <!-- 게임 시작 설정 모달 -->
+    <!-- 온라인 대기실: 입장 대기 → 팀 선택 → 시작 -->
+    <div id="lobbyOverlay" class="hidden fixed inset-0 z-40 bg-[#2b211b]/90 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-[#fbf5ea] max-w-md w-full rounded-2xl p-5 shadow-2xl border-2 border-[#8c6239] text-center max-h-[92vh] overflow-y-auto">
+            <div class="text-3xl mb-1">🏮</div>
+            <h2 class="text-xl font-bold font-traditional text-[#2b211b] mb-1">대기실</h2>
+            <div class="text-xs text-[#6b533e] mb-3">방 코드 <span id="lobbyCode" class="font-black tracking-widest text-[#2b211b] text-sm"></span></div>
+            <div id="lobbyStatus" class="text-sm font-extrabold text-[#2b211b] mb-3"></div>
+            <div id="lobbyPlayers" class="space-y-1.5 mb-3 text-left"></div>
+            <div id="lobbyTeamsWrap" class="hidden">
+                <div class="setup-label">팀을 골라주세요 <span class="font-medium text-[#8c735b]">(겹칠 수 없어요)</span></div>
+                <div id="lobbyTeams" class="grid grid-cols-4 gap-1.5"></div>
+            </div>
+            <button onclick="leaveLobby()" class="mt-4 text-xs font-bold text-[#6b533e] underline cursor-pointer">방 나가기</button>
+        </div>
+    </div>
+
     <div id="modeModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-[#fbf5ea] max-w-md w-full rounded-2xl p-6 shadow-2xl border-2 border-[#8c6239] text-center max-h-[92vh] overflow-y-auto">
-            <div class="text-4xl mb-2">🎲</div>
-            <h2 class="text-2xl font-bold font-traditional text-[#2b211b] mb-1">전통 둥근 윷놀이</h2>
-            <p class="text-xs sm:text-sm text-[#6b533e] mb-4">원하시는 대국 방식을 선택해주세요</p>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
-                <button onclick="startNewGame('ai')" class="p-3.5 rounded-xl bg-[#c83e37] hover:bg-[#b0322b] text-white font-bold shadow-md border-b-4 border-[#8c231e] transition flex flex-col items-center gap-1 cursor-pointer">
-                    <span class="text-2xl">🤖</span>
-                    <span class="text-sm sm:text-base">1인용 AI</span>
-                    <span class="text-[10px] font-normal text-red-100">홍팀 vs 청팀(AI)</span>
-                </button>
-                <button onclick="startNewGame('pvp')" class="p-3.5 rounded-xl bg-[#235789] hover:bg-[#1b456e] text-white font-bold shadow-md border-b-4 border-[#143454] transition flex flex-col items-center gap-1 cursor-pointer">
-                    <span class="text-2xl">👥</span>
-                    <span class="text-sm sm:text-base">2인용 대전</span>
-                    <span class="text-[10px] font-normal text-blue-100">홍팀 vs 청팀</span>
-                </button>
-                <button onclick="startNewGame('pvp3')" class="p-3.5 rounded-xl bg-[#2f6f44] hover:bg-[#245735] text-white font-bold shadow-md border-b-4 border-[#193d25] transition flex flex-col items-center gap-1 cursor-pointer">
-                    <span class="text-2xl">👨‍👩‍👦</span>
-                    <span class="text-sm sm:text-base">3인용 대전</span>
-                    <span class="text-[10px] font-normal text-emerald-100">홍팀·청팀·녹팀</span>
-                </button>
+        <div class="bg-[#fbf5ea] max-w-md w-full rounded-2xl p-5 sm:p-6 shadow-2xl border-2 border-[#8c6239] text-center max-h-[92vh] overflow-y-auto">
+            <div class="text-3xl mb-1">🎲</div>
+            <h2 class="text-2xl font-bold font-traditional text-[#2b211b] mb-1">청사 윷놀이</h2>
+            <p class="text-xs text-[#6b533e] mb-3">게임 방식을 선택해주세요</p>
+
+            <div class="flex gap-1.5 mb-4">
+                <button id="setupTab_local" class="setup-tab active" onclick="setSetupTab('local')">🎮 한 기기에서</button>
+                <button id="setupTab_online" class="setup-tab" onclick="setSetupTab('online')">🌐 온라인 대전</button>
             </div>
 
-            <!-- 다른 기기와 실시간 온라인 대전 영역 -->
-            <div class="p-4 rounded-xl bg-[#f3e6ce] border border-[#d6c19c] mb-4 text-left space-y-3">
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-extrabold text-[#2b211b]">🌐 다른 기기와 실시간 대전</span>
-                    <span id="onlineEngineBadge" class="text-[11px] text-[#7c5836] font-semibold">실시간 연결</span>
+            <!-- 한 기기에서 (1인 플레이 · 여럿이 함께) -->
+            <div id="setupPanel_local" class="text-left space-y-3.5">
+                <div id="localTeamWrap">
+                    <div class="setup-label" id="localTeamLabel">내 팀을 골라주세요</div>
+                    <div id="localTeamGrid" class="grid grid-cols-4 gap-1.5"></div>
+                    <p id="localTeamHint" class="text-[11px] text-[#6b533e] mt-1"></p>
                 </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <button id="createOnlineRoomBtn" onclick="createOnlineRoom(2)" class="py-2.5 px-2.5 rounded-xl bg-[#2f5d3a] hover:bg-[#24492d] text-white font-bold text-xs sm:text-sm shadow border-b-4 border-[#1b3822] transition cursor-pointer">
-                        ➕ 2인 방 만들기
-                    </button>
-                    <button id="createOnlineRoom3Btn" onclick="createOnlineRoom(3)" class="py-2.5 px-2.5 rounded-xl bg-[#2f6f44] hover:bg-[#245735] text-white font-bold text-xs sm:text-sm shadow border-b-4 border-[#193d25] transition cursor-pointer">
-                        ➕ 3인 방 만들기
-                    </button>
+                <div>
+                    <div class="setup-label">누구와 할까요?</div>
+                    <div class="flex gap-2">
+                        <button class="opt-btn selected" data-group="localOpp" data-value="ai" onclick="pickOpt(this)">🤖 AI와 대결<small>1인 플레이 · 내가 고른 팀 vs AI</small></button>
+                        <button class="opt-btn" data-group="localOpp" data-value="together" onclick="pickOpt(this)">👥 여럿이 함께<small>한 기기에서 번갈아 플레이</small></button>
+                    </div>
                 </div>
-                <div class="flex items-center gap-2">
-                    <input id="joinRoomCodeInput" type="text" maxlength="6" placeholder="방 코드 6자리 입력"
-                        class="flex-1 px-3 py-2 rounded-xl bg-white border border-[#bfa47a] text-sm font-bold tracking-widest uppercase text-center text-[#2b211b] focus:outline-none focus:ring-2 focus:ring-[#8c6239]" />
-                    <button id="joinOnlineRoomBtn" onclick="joinOnlineRoom()" class="px-4 py-2 rounded-xl bg-[#7c5836] hover:bg-[#634529] text-white font-bold text-sm shadow border-b-4 border-[#4b331e] transition cursor-pointer shrink-0">
-                        입장
-                    </button>
+                <div id="localCountWrap" class="hidden">
+                    <div class="setup-label">몇 명이서 할까요?</div>
+                    <div class="flex gap-2">
+                        <button class="opt-btn selected" data-group="localCount" data-value="2" onclick="pickOpt(this)">2명</button>
+                        <button class="opt-btn" data-group="localCount" data-value="3" onclick="pickOpt(this)">3명</button>
+                        <button class="opt-btn" data-group="localCount" data-value="4" onclick="pickOpt(this)">4명</button>
+                    </div>
                 </div>
-
-                <p id="onlineModalMessage" class="hidden text-xs font-bold text-[#b8332a] text-center"></p>
+                <div>
+                    <div class="setup-label">윷놀이 종류</div>
+                    <div class="flex gap-2">
+                        <button class="opt-btn" data-group="localRules" data-value="original" onclick="pickOpt(this)">📜 전통 윷놀이<small>도·개·걸·윷·모만<br>특수 칸 없음 · 바로 던지기</small></button>
+                        <button class="opt-btn selected" data-group="localRules" data-value="variant" onclick="pickOpt(this)">✨ 색다른 윷놀이<small>빽도·꽝·낙 · 천국·지옥·추락<br>파워 게이지</small></button>
+                    </div>
+                </div>
+                <button class="setup-start bg-[#c83e37] hover:bg-[#b0322b] border-[#8c231e]" onclick="startLocalFromUI()">게임 시작</button>
             </div>
 
-            <button onclick="openRulesModal()" class="text-xs text-[#6b533e] underline hover:text-[#2b211b]">
+            <!-- 온라인 대전 -->
+            <div id="setupPanel_online" class="hidden text-left space-y-3.5">
+                <div class="p-3.5 rounded-xl bg-[#f3e6ce] border border-[#d6c19c] space-y-2">
+                    <div class="text-sm font-extrabold text-[#2b211b]">🏷️ 닉네임</div>
+                    <input id="nicknameInput" type="text" maxlength="8" autocomplete="off" placeholder="닉네임 입력 (최대 8자)"
+                        class="w-full px-3 py-2 rounded-xl bg-white border border-[#bfa47a] text-sm font-bold text-center text-[#2b211b] focus:outline-none focus:ring-2 focus:ring-[#8c6239]" />
+                    <p class="text-[11px] text-[#6b533e]">팀은 모두 입장한 뒤 대기실에서 고릅니다.</p>
+                </div>
+                <div class="p-3.5 rounded-xl bg-[#f3e6ce] border border-[#d6c19c] space-y-3">
+                    <div class="text-sm font-extrabold text-[#2b211b]">➕ 방 만들기</div>
+                    <div>
+                        <div class="setup-label">몇 명이서 할까요?</div>
+                    <div class="flex gap-2">
+                        <button class="opt-btn selected" data-group="onlineCount" data-value="2" onclick="pickOpt(this)">2명</button>
+                        <button class="opt-btn" data-group="onlineCount" data-value="3" onclick="pickOpt(this)">3명</button>
+                        <button class="opt-btn" data-group="onlineCount" data-value="4" onclick="pickOpt(this)">4명</button>
+                    </div>
+                    </div>
+                    <div>
+                        <div class="setup-label">윷놀이 종류</div>
+                    <div class="flex gap-2">
+                        <button class="opt-btn" data-group="onlineRules" data-value="original" onclick="pickOpt(this)">📜 전통 윷놀이<small>도·개·걸·윷·모만<br>특수 칸 없음 · 바로 던지기</small></button>
+                        <button class="opt-btn selected" data-group="onlineRules" data-value="variant" onclick="pickOpt(this)">✨ 색다른 윷놀이<small>빽도·꽝·낙 · 천국·지옥·추락<br>파워 게이지</small></button>
+                    </div>
+                    </div>
+                    <button id="createOnlineRoomBtn" class="setup-start bg-[#2f5d3a] hover:bg-[#24492d] border-[#1b3822]" onclick="createOnlineRoomFromUI()">방 만들기</button>
+                </div>
+                <div class="p-3.5 rounded-xl bg-[#f3e6ce] border border-[#d6c19c] space-y-2.5">
+                    <div class="text-sm font-extrabold text-[#2b211b]">🔑 방 코드로 입장</div>
+                    <div class="flex items-center gap-2">
+                        <input id="joinRoomCodeInput" type="text" maxlength="6" placeholder="방 코드 6자리 입력"
+                            class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-[#bfa47a] text-sm font-bold tracking-widest uppercase text-center text-[#2b211b] focus:outline-none focus:ring-2 focus:ring-[#8c6239]" />
+                        <button id="joinOnlineRoomBtn" onclick="joinOnlineRoom()" class="px-4 py-2 rounded-xl bg-[#7c5836] hover:bg-[#634529] text-white font-bold text-sm shadow border-b-4 border-[#4b331e] transition cursor-pointer shrink-0">
+                            입장
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-[#6b533e]">인원과 윷놀이 종류는 방장이 정한 대로 적용됩니다.</p>
+                </div>
+            </div>
+
+            <p id="onlineModalMessage" class="hidden mt-3 text-xs font-bold text-[#b8332a] text-center"></p>
+
+            <button onclick="openRulesModal()" class="mt-4 text-xs text-[#6b533e] underline hover:text-[#2b211b]">
                 윷놀이 규칙 먼저 보기
             </button>
         </div>
@@ -377,12 +481,19 @@
             </div>
             <div class="space-y-3 text-xs sm:text-sm text-[#3d2e24] leading-relaxed">
                 <div class="bg-[#f3e6ce] p-3 rounded-xl border border-[#dec79f]">
+                    <p class="font-bold text-[#7c2d12] mb-1">0. 윷놀이 종류</p>
+                    <ul class="list-disc list-inside space-y-0.5">
+                        <li><strong>📜 전통 윷놀이:</strong> 도·개·걸·윷·모만 나오고, 천국·지옥·추락 같은 특수 칸이 없습니다. 파워 게이지 없이 버튼을 눌러 바로 던집니다.</li>
+                        <li><strong>✨ 색다른 윷놀이:</strong> 빽도·꽝·낙과 천국·지옥·추락 칸, 파워 게이지가 추가된 규칙입니다. 아래에서 <span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> 표시가 붙은 항목이 해당됩니다.</li>
+                    </ul>
+                </div>
+                <div class="bg-[#f3e6ce] p-3 rounded-xl border border-[#dec79f]">
                     <p class="font-bold text-[#7c2d12] mb-1">1. 윷가락 판정 (X 각인 앞면 기준)</p>
                     <ul class="list-disc list-inside space-y-0.5">
-                        <li><strong>도 (1칸):</strong> X 각인 앞면 3개 (일반 뒷면 1개)</li>
-                        <li><strong>빽도 (-1칸):</strong> X 각인 앞면 3개 중 <strong>'빽도' 표시 윷</strong>만 뒷면일 때</li>
-                        <li><strong>꽝 (턴 초기화):</strong> X 각인 앞면 3개 중 <strong>'꽝' 표시 윷</strong>만 뒷면일 때 발동하며, 이번 턴의 모든 행동과 패가 초기화되고 상대 차례로 넘어갑니다.</li>
-                        <li><strong>낙 (판 이탈 · 턴 초기화):</strong> 윷 던지기 버튼 위의 연한 노란색 게이지 바를 꾹 눌렀다 뗄 때, <strong>연한 초록색 안전 구간(60~84%) 안에 멈추면 낙이 0%</strong>로 절대 발생하지 않습니다. 안전 구간 밖에 멈추면 <strong>5% 확률로 윷가락 1개가 윷판 밖으로 굴러떨어지는 [낙]</strong>이 발생하며, 꽝과 동일하게 이번 턴의 모든 행동이 초기화되고 상대 차례로 넘어갑니다.</li>
+                        <li><strong>도 (1칸):</strong> X 각인 앞면 3개 (일반 뒷면 1개) · 전통 윷놀이에서는 앞면 3개가 모두 도</li>
+                        <li><span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> <strong>빽도 (-1칸):</strong> X 각인 앞면 3개 중 <strong>'빽도' 표시 윷</strong>만 뒷면일 때</li>
+                        <li><span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> <strong>꽝 (턴 초기화):</strong> X 각인 앞면 3개 중 <strong>'꽝' 표시 윷</strong>만 뒷면일 때 발동하며, 이번 턴의 모든 행동과 패가 초기화되고 상대 차례로 넘어갑니다.</li>
+                        <li><span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> <strong>낙 (판 이탈 · 턴 초기화):</strong> 윷 던지기 버튼 위의 연한 노란색 게이지 바를 꾹 눌렀다 뗄 때, <strong>연한 초록색 안전 구간(60~84%) 안에 멈추면 낙이 0%</strong>로 절대 발생하지 않습니다. 안전 구간 밖에 멈추면 <strong>5% 확률로 윷가락 1개가 윷판 밖으로 굴러떨어지는 [낙]</strong>이 발생하며, 꽝과 동일하게 이번 턴의 모든 행동이 초기화되고 상대 차례로 넘어갑니다.</li>
                         <li><strong>개 (2칸):</strong> X 각인 앞면 2개 (뒷면 2개)</li>
                         <li><strong>걸 (3칸):</strong> X 각인 앞면 1개 (뒷면 3개)</li>
                         <li><strong>윷 (4칸 + 한 번 더):</strong> X 각인 앞면 0개 (뒷면 4개)</li>
@@ -394,12 +505,16 @@
                     <p>한 바퀴를 돌아 맨 아래 <strong>도착 칸(6시 이중원)</strong>을 지나치면 즉시 완주합니다. 단, 말이 <strong>도착 칸에 정확히 멈춰 서 있는 상태</strong>에서는 <strong>반드시 '도'(1칸)가 나와야만 완주</strong>할 수 있습니다.</p>
                 </div>
                 <div class="bg-[#f3e6ce] p-3 rounded-xl border border-[#dec79f]">
+                    <p class="font-bold text-[#7c2d12] mb-1">⏱ 제한 시간 (45초)</p>
+                    <p>차례가 시작되거나 <strong>마지막 윷을 던진 뒤 45초</strong> 안에 말을 모두 쓰지 못하면, 남은 패는 <strong>자동으로 사용</strong>되고(남은 던지기 기회는 사라집니다) 다음 차례로 넘어갑니다. 윷을 한 번도 던지지 않았다면 <strong>대신 한 번 던져</strong> 줍니다. 남은 시간은 <strong>10초 전부터</strong> 화면에 표시됩니다.</p>
+                </div>
+                <div class="bg-[#f3e6ce] p-3 rounded-xl border border-[#dec79f]">
                     <p class="font-bold text-[#7c2d12] mb-1">3. 둥근 윷판 지름길 · 특수 칸 · 잡기 · 업기</p>
                     <ul class="list-disc list-inside space-y-0.5">
                         <li><strong>지름길:</strong> 우측(3시), 상단(12시), 정중앙 이중원 방에 멈추면 다음 이동 시 열십자 지름길로 질러갑니다.</li>
-                        <li><strong>천국 (좌측 상단 10시):</strong> 천국 칸에 정확히 도착하면 <strong>그 즉시 말이 완주</strong>합니다!</li>
-                        <li><strong>지옥 (좌측 하단 7시):</strong> 지옥 칸에 정확히 도착하면 말이 소멸되어 <strong>대기석(처음)으로 돌아갑니다</strong>.</li>
-                        <li><strong>추락 함정 (2곳):</strong> 우측 상단 추락 칸 → 아래 칸으로, 중앙 아래 추락 칸 → 우측 하단 외곽 칸으로 즉시 떨어집니다. (추락한 칸에서도 잡기/업기 적용)</li>
+                        <li><span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> <strong>천국 (좌측 상단 10시):</strong> 천국 칸에 정확히 도착하면 <strong>그 즉시 말이 완주</strong>합니다!</li>
+                        <li><span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> <strong>지옥 (좌측 하단 7시):</strong> 지옥 칸에 정확히 도착하면 말이 소멸되어 <strong>대기석(처음)으로 돌아갑니다</strong>.</li>
+                        <li><span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> <strong>추락 함정 (2곳):</strong> 우측 상단 추락 칸 → 아래 칸으로, 중앙 아래 추락 칸 → 우측 하단 외곽 칸으로 즉시 떨어집니다. (추락한 칸에서도 잡기/업기 적용)</li>
                         <li><strong>잡기:</strong> 상대 말이 있는 칸에 도착하면 상대 말을 대기석으로 돌려보내고 <strong>윷을 한 번 더</strong> 던집니다.</li>
                         <li><strong>업기:</strong> 내 말이 있는 칸에 도착하면 말을 업어서 함께 이동합니다.</li>
                     </ul>
@@ -443,6 +558,39 @@
         let onlineHeartbeatTimer = null;
         let onlineWatchTimer = null;
         const onlineInfo = { joined: 1, total: 2, hostSeenAt: 0, hostSilent: false, closed: false };
+
+        /* --------------------------------------------------------------------------
+           새로고침 후 재접속
+           - 이 탭(sessionStorage)에 방 코드 / 내 진영 / 접속 키를 저장해 두었다가,
+             새로고침하면 같은 방, 같은 진영으로 자동으로 다시 들어갑니다.
+           - 방장은 입장 슬롯과 마지막 게임 상태까지 저장해서 방을 그대로 복구합니다.
+           -------------------------------------------------------------------------- */
+        const SESSION_KEY = 'yut_online_session_v1';
+        const RESUME_MIN_TIME_MS = 15000; // 재접속한 내 차례에는 최소 15초를 보장
+        let onlineSession = null;
+        let hostSlotOwners = null;
+        let lobbyData = { started: false, picks: [null, null, null, null] };
+        let hostApplyPick = null;
+
+        function persistOnlineSession(payload) {
+            if (!onlineSession) return;
+            const data = { ...onlineSession, savedAt: Date.now() };
+            if (onlineSession.role === 'host') {
+                data.slotOwners = hostSlotOwners;
+                data.lobby = lobbyData;
+                data.payload = payload || serializeGameState();
+                data.timerDeadlineAbs = state.timerDeadline;
+            }
+            try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)); } catch (e) { /* 저장 불가 환경 */ }
+        }
+
+        function clearOnlineSession() {
+            onlineSession = null;
+            hostSlotOwners = null;
+            hostApplyPick = null;
+            lobbyData = { started: false, picks: [null, null, null, null] };
+            try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+        }
 
         function hasCloudConfig() {
             return (typeof __firebase_config !== 'undefined' && __firebase_config) || Boolean(CUSTOM_FIREBASE_CONFIG);
@@ -514,6 +662,12 @@
                 turnStartPiecesSnapshot: JSON.stringify(state.turnStartPiecesSnapshot),
                 lastAction: state.lastAction ? JSON.stringify(state.lastAction) : null,
                 rev: state.rev || 0,
+                ruleset: state.ruleset,
+                nicknames: state.nicknames || ['', '', '', ''],
+                skins: state.skins || [0, 1, 2, 3],
+                timerRemainingMs: (state.timerDeadline === null || state.timerDeadline === undefined)
+                    ? null
+                    : Math.max(0, state.timerDeadline - Date.now()),
                 updatedAt: Date.now()
             };
         }
@@ -525,6 +679,7 @@
             }
             state.rev = (state.rev || 0) + 1;
             const payload = serializeGameState();
+            persistOnlineSession(payload);
 
             // 1) 6자리 코드 방: MQTT 서버 + 같은 브라우저 탭 채널로 전송
             if (roomLink) {
@@ -544,6 +699,11 @@
             }
         };
 
+        // 내가 말을 움직일 때 호출: 다른 참가자 화면에서 같은 이동 연출을 재생하도록 알림
+        window.broadcastMoveAnim = function (ev) {
+            if (roomLink) roomLink.send('ANIM', { event: ev });
+        };
+
         function applyIncomingRemoteState(data, forceApply = false, retry = 0) {
             if (!data) return;
             const incomingRev = Number(data.rev) || 0;
@@ -551,12 +711,16 @@
             if (!forceApply && incomingRev <= (state.rev || 0)) return;
 
             // 내 화면에서 애니메이션 중이면 버리지 않고 잠시 뒤에 다시 적용
-            if (state.isAnimating) {
-                if (retry < 24) setTimeout(() => applyIncomingRemoteState(data, forceApply, retry + 1), 250);
+            if (state.isAnimating || state.remoteAnimating) {
+                if (retry < 100) setTimeout(() => applyIncomingRemoteState(data, forceApply, retry + 1), 100);
                 return;
             }
             state.rev = incomingRev;
+            if (data.ruleset && data.ruleset !== state.ruleset) applyRuleset(data.ruleset);
+            if (Array.isArray(data.nicknames)) state.nicknames = data.nicknames.slice(0, 4).map(cleanNickname);
+            if (Array.isArray(data.skins)) state.skins = completeSkins(data.skins.map(Number));
 
+            let pendingKnockout = null;
             if (data.lastAction) {
                 try {
                     const parsedAction = JSON.parse(data.lastAction);
@@ -566,6 +730,9 @@
                             playWoodSound();
                             triggerBoardYutThrowAnimation(parsedAction.sticks, parsedAction.outcome);
                         }
+                        if (!forceApply && parsedAction.byTeam !== state.myTeam && parsedAction.type === 'MOVE' && parsedAction.knockout) {
+                            pendingKnockout = { k: parsedAction.knockout, byTeam: parsedAction.byTeam };
+                        }
                     }
                 } catch (e) { /* 무시 */ }
             }
@@ -574,6 +741,10 @@
             if (data.playerCount) state.playerCount = data.playerCount;
             state.currentTurn = data.currentTurn ?? 0;
             state.throwsLeft = data.throwsLeft ?? 1;
+            // 방 참가자 화면의 남은 시간도 현재 차례인 사람의 기기와 맞춤
+            state.timerDeadline = (data.timerRemainingMs === null || data.timerRemainingMs === undefined)
+                ? null
+                : Date.now() + data.timerRemainingMs;
             state.pendingMoves = data.pendingMoves ? JSON.parse(data.pendingMoves) : [];
             state.gameOver = Boolean(data.gameOver);
             state.pieces = data.pieces ? JSON.parse(data.pieces) : state.pieces;
@@ -589,6 +760,14 @@
             }
 
             renderAll();
+            clearRemoteGhost();
+            if (onlineSession && onlineSession.role === 'host') persistOnlineSession();
+
+            // 상대에게 잡힌 말이 날아가는 연출 (상태 반영 직후 재생)
+            if (pendingKnockout) {
+                playCaptureSound();
+                animateCapturedPieceKnockout(pendingKnockout.k.pos, pendingKnockout.k.prevPos, pendingKnockout.k.oppTeam, pendingKnockout.k.count, pendingKnockout.byTeam);
+            }
 
             if (!prevGameOver && state.gameOver) {
                 let winner = 0;
@@ -782,6 +961,143 @@
             }
         }
 
+        function allSeatsJoined() {
+            const total = onlineInfo.total || state.playerCount || 2;
+            for (let t = 0; t < total; t++) if (!(state.nicknames && state.nicknames[t])) return false;
+            return true;
+        }
+
+        function renderLobby() {
+            const ov = document.getElementById('lobbyOverlay');
+            if (!ov) return;
+            const show = state.mode === 'online' && Boolean(roomLink) && !lobbyData.started;
+            state.lobbyOpen = show;
+            ov.classList.toggle('hidden', !show);
+            if (!show) return;
+            const total = onlineInfo.total || state.playerCount || 2;
+            const me = state.myTeam;
+            const picks = lobbyData.picks || [];
+            document.getElementById('lobbyCode').textContent = state.roomCode || '';
+            const joinedAll = allSeatsJoined();
+            const joinedN = Array.from({ length: total }, (_, t) => t).filter(t => state.nicknames && state.nicknames[t]).length;
+            const pickedN = Array.from({ length: total }, (_, t) => t).filter(t => picks[t] !== null && picks[t] !== undefined).length;
+            const st = document.getElementById('lobbyStatus');
+            if (onlineInfo.closed) st.textContent = '🔴 방장이 방을 닫았습니다';
+            else if (!joinedAll) st.textContent = `⏳ 다른 플레이어를 기다리는 중… (${joinedN}/${total}명)`;
+            else st.textContent = `🎯 팀을 골라주세요 (${pickedN}/${total}명 선택 완료)`;
+
+            const list = document.getElementById('lobbyPlayers');
+            list.innerHTML = '';
+            for (let t = 0; t < total; t++) {
+                const nick = state.nicknames && state.nicknames[t];
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2 px-3 py-2 rounded-xl border-2 ' + (t === me ? 'bg-[#fff0ef] border-[#c83e37]' : 'bg-[#f3e6ce] border-[#d6c19c]');
+                const icon = document.createElement('div');
+                icon.className = 'w-8 h-8 shrink-0 rounded-full flex items-center justify-center bg-white/70 text-sm';
+                const pk = picks[t];
+                if (pk !== null && pk !== undefined) icon.appendChild(pieceIconSvg({ ...TEAM_META[pk], skin: pk }, 30));
+                else icon.textContent = nick ? '…' : '·';
+                const nm = document.createElement('div');
+                nm.className = 'flex-1 min-w-0 text-sm font-extrabold truncate ' + (nick ? 'text-[#2b211b]' : 'text-[#a8917a]');
+                nm.textContent = nick ? (nick + (t === 0 ? ' (방장)' : '') + (t === me ? ' · 나' : '')) : '입장 대기 중…';
+                const tag = document.createElement('div');
+                tag.className = 'text-[11px] font-bold text-[#6b533e] shrink-0';
+                tag.textContent = (pk !== null && pk !== undefined) ? TEAM_META[pk].name : (nick ? (joinedAll ? '고르는 중' : '입장 완료') : '');
+                row.appendChild(icon); row.appendChild(nm); row.appendChild(tag);
+                list.appendChild(row);
+            }
+
+            const wrap = document.getElementById('lobbyTeamsWrap');
+            wrap.classList.toggle('hidden', !joinedAll || onlineInfo.closed);
+            const grid = document.getElementById('lobbyTeams');
+            grid.innerHTML = '';
+            if (joinedAll && !onlineInfo.closed) {
+                for (let k = 0; k < 4; k++) {
+                    const owner = Array.from({ length: total }, (_, t) => t).find(t => t !== me && picks[t] === k);
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'team-btn' + (picks[me] === k ? ' selected' : '');
+                    b.disabled = owner !== undefined;
+                    b.appendChild(pieceIconSvg({ ...TEAM_META[k], skin: k }, 34));
+                    const n1 = document.createElement('span');
+                    n1.textContent = TEAM_META[k].name;
+                    b.appendChild(n1);
+                    if (owner !== undefined) {
+                        const n2 = document.createElement('span');
+                        n2.className = 'text-[10px] font-medium';
+                        n2.textContent = (state.nicknames[owner] || '') ;
+                        b.appendChild(n2);
+                    }
+                    b.onclick = () => window.pickLobbyTeam(k);
+                    grid.appendChild(b);
+                }
+            }
+        }
+
+        window.pickLobbyTeam = function (skin) {
+            if (!roomLink || state.mode !== 'online' || lobbyData.started || !allSeatsJoined()) return;
+            if (onlineSession && onlineSession.role === 'host') {
+                if (hostApplyPick) hostApplyPick(0, skin);
+            } else if (onlineSession) {
+                roomLink.send('TEAM_PICK', { clientKey: onlineSession.clientKey, skin });
+            }
+        };
+
+        window.leaveLobby = function () {
+            window.leaveOnlineRoom();
+            const ov = document.getElementById('lobbyOverlay');
+            if (ov) ov.classList.add('hidden');
+            state.lobbyOpen = false;
+            document.getElementById('modeModal').classList.remove('hidden');
+        };
+
+        // 게스트: 방장이 보낸 대기실 정보 반영 (시작 신호 포함)
+        function applyLobbyFromHost(lobby) {
+            if (!lobby || !Array.isArray(lobby.picks)) return;
+            const wasStarted = lobbyData.started;
+            lobbyData = { started: Boolean(lobby.started), picks: lobby.picks.slice(0, 4).map(v => (Number.isInteger(v) ? v : null)) };
+            if (lobbyData.started && !wasStarted) {
+                const total = onlineInfo.total || state.playerCount || 2;
+                state.skins = completeSkins(lobbyData.picks.slice(0, total));
+                refreshNameUI();
+            }
+            renderLobby();
+        }
+
+        // 닉네임 목록이 바뀌었을 때 화면 전체의 이름 표시를 갱신
+        function refreshNameUI() {
+            renderLobby();
+            renderAll();
+            if (state.roomCode && state.myTeam !== null && state.myTeam !== undefined) updateOnlineBanner(state.roomCode, state.myTeam);
+            renderOnlineStatus();
+        }
+
+        function applyNamesFromHost(names, skins) {
+            let changed = false;
+            if (Array.isArray(names)) {
+                const next = names.slice(0, 4).map(cleanNickname);
+                const cur = state.nicknames || [];
+                if (!(next.length === cur.length && next.every((n, i) => n === cur[i]))) { state.nicknames = next; changed = true; }
+            }
+            if (Array.isArray(skins)) {
+                const nextS = completeSkins(skins.map(Number));
+                const curS = state.skins || [];
+                if (!nextS.every((n, i) => n === curS[i])) { state.skins = nextS; changed = true; }
+            }
+            if (changed) refreshNameUI();
+        }
+
+        function uniqueNickname(nick, slot) {
+            const used = (state.nicknames || []).filter((n, i) => i !== slot && n);
+            let name = nick || `플레이어${slot + 1}`;
+            let candidate = name, k = 2;
+            while (used.includes(candidate)) {
+                const suffix = String(k++);
+                candidate = Array.from(name).slice(0, Math.max(1, 8 - suffix.length)).join('') + suffix;
+            }
+            return candidate;
+        }
+
         function renderOnlineStatus() {
             const el = document.getElementById('onlineConnectionStatus');
             if (!el) return;
@@ -792,7 +1108,7 @@
                 text = '🔴 방장이 방을 닫았습니다';
                 cls = 'text-red-300 font-bold';
             } else if (joined >= total) {
-                text = total === 3 ? '🟢 홍팀 · 청팀 · 녹팀 연결 완료' : '🟢 홍팀 · 청팀 연결 완료';
+                text = `🟢 ${Array.from({ length: total }, (_, i) => getTeamMeta(i).name).join(' · ')} 연결 완료`;
                 cls = 'text-emerald-300 font-bold';
             } else {
                 text = `⏳ 입장 현황 (${joined}/${total}명)`;
@@ -800,24 +1116,46 @@
             }
             if (roomLink && !onlineInfo.closed) {
                 if (roomLink.mqttState === 'connecting') text += ' · 서버 연결 중…';
-                else if (roomLink.mqttState === 'failed') text += ' · ⚠ 서버 연결 실패 (같은 브라우저 탭끼리만 가능)';
+                else if (roomLink.mqttState === 'failed') text += ' · ⚠ 서버 연결 실패 (같은 탭끼리만)';
                 if (onlineInfo.hostSilent) text += ' · ⚠ 방장 응답 없음';
             }
             el.textContent = text;
             el.className = cls;
+            renderLobby();
         }
 
         /* ------------------------------ 방장 ------------------------------ */
-        function startRoomHost(playerCount = 2) {
+        function startRoomHost(playerCount = 2, resume = null, ruleset = 'variant', nickname = '', skin = 0) {
             window.leaveOnlineRoom();
-            const roomCode = generateRoomCode();
-            // 0: 방장(홍팀) / 1: 청팀 / 2: 녹팀 — 슬롯을 차지한 참가자 키를 기록
-            const slotOwners = { 0: 'HOST', 1: null, 2: null };
+            const roomCode = resume ? resume.roomCode : generateRoomCode();
+            const rulesKey = (resume && resume.payload && resume.payload.ruleset) ? resume.payload.ruleset : ruleset;
+            // 0: 방장(홍팀) / 1: 청팀 / 2: 녹팀 / 3: 황팀 — 슬롯을 차지한 참가자 키를 기록
+            const slotOwners = { 0: 'HOST', 1: null, 2: null, 3: null };
+            if (resume && resume.slotOwners) {
+                for (let t = 1; t < 4; t++) slotOwners[t] = resume.slotOwners[t] || null;
+            }
+            hostSlotOwners = slotOwners;
+            const hostNick = cleanNickname(nickname || (resume && resume.nickname) || '') || '방장';
+            const hostSkin = Number.isInteger(skin) && skin >= 0 && skin < 4 ? skin : 0;
+            onlineSession = { role: 'host', roomCode, myTeam: 0, playerCount, nickname: hostNick, skin: hostSkin };
             const joinedCount = () => Object.entries(slotOwners)
                 .filter(([t, owner]) => Number(t) < playerCount && owner).length;
 
-            startNewGame('online', { roomCode, myTeam: 0, playerCount, skipModalClose: true });
-            onlineInfo.joined = 1;
+            startNewGame('online', { roomCode, myTeam: 0, playerCount, ruleset: rulesKey, skipModalClose: true });
+            if (resume && resume.payload) {
+                applyIncomingRemoteState(resume.payload, true);
+                if (state.timerDeadline !== null && state.timerDeadline !== undefined) {
+                    state.timerDeadline = Math.max(resume.timerDeadlineAbs || 0, Date.now() + RESUME_MIN_TIME_MS);
+                }
+            }
+            lobbyData = (resume && resume.lobby && Array.isArray(resume.lobby.picks))
+                ? { started: Boolean(resume.lobby.started), picks: resume.lobby.picks.slice(0, 4) }
+                : { started: Boolean(resume), picks: [null, null, null, null] };
+            if (!lobbyData.started) state.timerDeadline = null;
+            state.nicknames = Array.isArray(state.nicknames) ? state.nicknames.slice() : ['', '', '', ''];
+            state.nicknames[0] = hostNick;
+            if (!(resume && resume.payload && resume.payload.skins)) state.skins = completeSkins([hostSkin]);
+            onlineInfo.joined = joinedCount();
             onlineInfo.total = playerCount;
             onlineInfo.hostSilent = false;
             onlineInfo.closed = false;
@@ -825,34 +1163,66 @@
             const link = new RoomLink(roomCode, (msg) => {
                 if (msg.type === 'JOIN_REQUEST' && msg.clientKey) {
                     let assigned = null;
+                    let fresh = false;
                     for (let t = 1; t < playerCount; t++) {
                         if (slotOwners[t] === msg.clientKey) { assigned = t; break; }
                     }
                     if (assigned === null) {
                         for (let t = 1; t < playerCount; t++) {
-                            if (!slotOwners[t]) {
-                                slotOwners[t] = msg.clientKey;
-                                assigned = t;
-                                break;
-                            }
+                            if (!slotOwners[t]) { assigned = t; fresh = true; break; }
                         }
                     }
                     if (assigned === null) {
                         link.send('JOIN_REJECTED', { clientKey: msg.clientKey, reason: 'full' });
                         return;
                     }
+                    // 팀(말 모양) 선택: 이미 다른 사람이 고른 팀은 고를 수 없음
+                    const taken = [];
+                    for (let t = 0; t < playerCount; t++) if (t !== assigned && slotOwners[t]) taken.push(state.skins[t]);
+                    const want = Number.isInteger(msg.skin) && msg.skin >= 0 && msg.skin < 4 ? msg.skin : null;
+                    if (want !== null && taken.includes(want)) {
+                        link.send('JOIN_REJECTED', { clientKey: msg.clientKey, reason: 'team_taken', taken });
+                        return;
+                    }
+                    if (want !== null && state.skins[assigned] !== want) {
+                        const other = state.skins.indexOf(want);
+                        const sk = state.skins.slice();
+                        sk[other] = sk[assigned];
+                        sk[assigned] = want;
+                        state.skins = sk;
+                    } else if (want === null && taken.includes(state.skins[assigned])) {
+                        const freeSkin = [0, 1, 2, 3].find(k => !taken.includes(k));
+                        const other = state.skins.indexOf(freeSkin);
+                        const sk = state.skins.slice();
+                        sk[other] = sk[assigned];
+                        sk[assigned] = freeSkin;
+                        state.skins = sk;
+                    }
+                    slotOwners[assigned] = msg.clientKey;
+                    state.nicknames[assigned] = uniqueNickname(cleanNickname(msg.nickname), assigned);
                     onlineInfo.joined = joinedCount();
-                    renderOnlineStatus();
+                    refreshNameUI();
+                    persistOnlineSession();
                     link.send('JOIN_ASSIGNED', {
+                        names: state.nicknames, skins: state.skins, lobby: lobbyData,
                         clientKey: msg.clientKey,
                         assignedTeam: assigned,
                         playerCount,
+                        ruleset: state.ruleset,
                         joinedCount: onlineInfo.joined,
                         payload: serializeGameState()
                     });
-                    link.send('PRESENCE', { joinedCount: onlineInfo.joined, playerCount, rev: state.rev || 0 });
+                    link.send('PRESENCE', { joinedCount: onlineInfo.joined, playerCount, rev: state.rev || 0, names: state.nicknames, skins: state.skins, lobby: lobbyData });
+                } else if (msg.type === 'TEAM_PICK' && msg.clientKey) {
+                    let seat = null;
+                    for (let t = 1; t < playerCount; t++) if (slotOwners[t] === msg.clientKey) seat = t;
+                    if (seat !== null) hostApplyPick(seat, msg.skin);
                 } else if (msg.type === 'SYNC_STATE' && msg.payload) {
                     applyIncomingRemoteState(msg.payload);
+                } else if (msg.type === 'ANIM' && msg.event) {
+                    playRemoteMoveAnimation(msg.event);
+                } else if (msg.type === 'CHAT') {
+                    receiveChat(msg);
                 } else if (msg.type === 'STATE_REQUEST') {
                     if ((state.rev || 0) > (Number(msg.rev) || 0)) {
                         link.send('SYNC_STATE', { senderTeam: 0, payload: serializeGameState() });
@@ -861,23 +1231,50 @@
             });
             link.onStateChange = renderOnlineStatus;
             roomLink = link;
+
+            hostApplyPick = (seat, skin) => {
+                if (lobbyData.started || !Number.isInteger(skin) || skin < 0 || skin > 3) return;
+                if (!allSeatsJoined()) return;
+                const taken = lobbyData.picks.some((v, i) => i < playerCount && i !== seat && v === skin);
+                if (!taken) lobbyData.picks[seat] = skin;
+                const done = Array.from({ length: playerCount }, (_, t) => lobbyData.picks[t]).every(v => Number.isInteger(v));
+                if (done) {
+                    lobbyData.started = true;
+                    state.skins = completeSkins(lobbyData.picks.slice(0, playerCount));
+                    resetTurnTimer();
+                    refreshNameUI();
+                    persistOnlineSession();
+                    window.syncOnlineRoomState();
+                } else {
+                    renderLobby();
+                    persistOnlineSession();
+                }
+                link.send('PRESENCE', { joinedCount: onlineInfo.joined, playerCount, rev: state.rev || 0, names: state.nicknames, skins: state.skins, lobby: lobbyData });
+            };
             link.start();
 
             onlineHeartbeatTimer = setInterval(() => {
-                link.send('PRESENCE', { joinedCount: onlineInfo.joined, playerCount, rev: state.rev || 0 });
+                link.send('PRESENCE', { joinedCount: onlineInfo.joined, playerCount, rev: state.rev || 0, names: state.nicknames, skins: state.skins, lobby: lobbyData });
             }, 3000);
 
             document.getElementById('modeModal').classList.add('hidden');
             setOnlineModalMessage('');
             updateOnlineBanner(roomCode, 0);
             renderOnlineStatus();
+            persistOnlineSession();
+            if (resume) {
+                renderAll();
+                link.send('PRESENCE', { joinedCount: onlineInfo.joined, playerCount, rev: state.rev || 0, names: state.nicknames, skins: state.skins, lobby: lobbyData });
+            }
             return roomCode;
         }
 
         /* ----------------------------- 참가자 ----------------------------- */
-        function startRoomGuest(roomCode) {
+        function startRoomGuest(roomCode, resumeKey = null, nickname = '', skin = null) {
             window.leaveOnlineRoom();
-            const clientKey = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+            const guestNick = cleanNickname(nickname);
+            const guestSkin = Number.isInteger(skin) && skin >= 0 && skin < 4 ? skin : null;
+            const clientKey = resumeKey || `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
             return new Promise((resolve, reject) => {
                 let joined = false;
@@ -902,7 +1299,12 @@
                         // 입장 응답은 내 clientKey 가 적힌 것만 처리
                         if (msg.clientKey !== clientKey) return;
                         if (msg.type === 'JOIN_REJECTED') {
-                            fail('이미 정원이 모두 입장한 방입니다.');
+                            if (msg.reason === 'team_taken') {
+                                if (window.markTakenTeams) window.markTakenTeams(msg.taken || []);
+                                fail('이미 다른 플레이어가 고른 팀이에요. 다른 팀을 골라주세요.');
+                            } else {
+                                fail('이미 정원이 모두 입장한 방입니다.');
+                            }
                         } else if (msg.type === 'JOIN_ASSIGNED') {
                             const assignedTeam = msg.assignedTeam;
                             const total = msg.playerCount || 2;
@@ -914,8 +1316,20 @@
                             finished = true;
                             stopTimers();
 
-                            startNewGame('online', { roomCode, myTeam: assignedTeam, playerCount: total, skipModalClose: true });
+                            startNewGame('online', { roomCode, myTeam: assignedTeam, playerCount: total, ruleset: msg.ruleset, skipModalClose: true });
                             applyIncomingRemoteState(msg.payload, true);
+                            if (Array.isArray(msg.names)) state.nicknames = msg.names.slice(0, 4).map(cleanNickname);
+                            if (Array.isArray(msg.skins)) state.skins = completeSkins(msg.skins.map(Number));
+                            if (msg.lobby && Array.isArray(msg.lobby.picks)) {
+                                lobbyData = { started: Boolean(msg.lobby.started), picks: msg.lobby.picks.slice(0, 4).map(v => (Number.isInteger(v) ? v : null)) };
+                            } else {
+                                lobbyData = { started: true, picks: [null, null, null, null] };
+                            }
+                            if (resumeKey && state.currentTurn === assignedTeam && state.timerDeadline !== null && state.timerDeadline !== undefined) {
+                                state.timerDeadline = Math.max(state.timerDeadline, Date.now() + RESUME_MIN_TIME_MS);
+                            }
+                            onlineSession = { role: 'guest', roomCode, clientKey, myTeam: assignedTeam, playerCount: total, nickname: guestNick, skin: guestSkin };
+                            persistOnlineSession();
 
                             onlineInfo.joined = msg.joinedCount || (assignedTeam + 1);
                             onlineInfo.total = total;
@@ -943,12 +1357,18 @@
                     // 입장 이후
                     if (msg.type === 'SYNC_STATE' && msg.payload) {
                         applyIncomingRemoteState(msg.payload);
+                    } else if (msg.type === 'ANIM' && msg.event) {
+                        playRemoteMoveAnimation(msg.event);
+                    } else if (msg.type === 'CHAT') {
+                        receiveChat(msg);
                     } else if (msg.type === 'PRESENCE') {
                         onlineInfo.joined = msg.joinedCount || onlineInfo.joined;
                         onlineInfo.total = msg.playerCount || onlineInfo.total;
                         onlineInfo.hostSeenAt = Date.now();
                         onlineInfo.hostSilent = false;
                         renderOnlineStatus();
+                        applyNamesFromHost(msg.names, msg.skins);
+                        applyLobbyFromHost(msg.lobby);
                         // 메시지를 놓쳤다면 방장에게 최신 상태 요청
                         if ((Number(msg.rev) || 0) > (state.rev || 0)) {
                             link.send('STATE_REQUEST', { rev: state.rev || 0 });
@@ -956,8 +1376,11 @@
                     } else if (msg.type === 'JOIN_ASSIGNED' && msg.joinedCount) {
                         onlineInfo.joined = msg.joinedCount;
                         renderOnlineStatus();
+                        applyNamesFromHost(msg.names, msg.skins);
+                        applyLobbyFromHost(msg.lobby);
                     } else if (msg.type === 'ROOM_CLOSED') {
                         onlineInfo.closed = true;
+                        clearOnlineSession();
                         renderOnlineStatus();
                     }
                 });
@@ -967,14 +1390,16 @@
 
                 const sendJoinReq = () => {
                     if (joined || finished) return;
-                    link.send('JOIN_REQUEST', { clientKey });
+                    link.send('JOIN_REQUEST', { clientKey, nickname: guestNick, skin: guestSkin });
                 };
                 sendJoinReq();
                 retryTimer = setInterval(sendJoinReq, 1000);
 
                 timeoutTimer = setTimeout(() => {
                     if (joined) return;
-                    if (link.mqttState === 'failed') {
+                    if (resumeKey) {
+                        fail('이전 방에 다시 연결하지 못했습니다. 방장이 방을 닫았거나 접속이 끊겼을 수 있어요.');
+                    } else if (link.mqttState === 'failed') {
                         fail('실시간 서버에 연결할 수 없습니다. 같은 브라우저의 다른 탭에서 만든 방만 입장할 수 있어요. 방 코드를 확인해주세요.');
                     } else {
                         fail('해당 6자리 방 코드를 찾을 수 없습니다. 방장이 먼저 방을 만들었는지 확인해주세요.');
@@ -983,10 +1408,148 @@
             });
         }
 
+
+        /* --------------------------------------------------------------------------
+           온라인 채팅
+           - 방 통신 채널(RoomLink)로 'CHAT' 메시지를 주고받습니다. (6자리 방 코드 방식에서만 동작)
+           - 메시지는 textContent 로만 그려서 HTML/스크립트가 실행되지 않습니다.
+           -------------------------------------------------------------------------- */
+        const chatState = { open: false, unread: 0, lastSentAt: 0 };
+
+        function updateChatVisibility() {
+            const fab = document.getElementById('chatFab');
+            const panel = document.getElementById('chatPanel');
+            if (!fab || !panel) return;
+            const visible = Boolean(roomLink) && state.mode === 'online';
+            fab.classList.toggle('hidden', !visible);
+            fab.classList.toggle('flex', visible);
+            if (!visible) {
+                panel.classList.add('hidden');
+                panel.classList.remove('flex');
+                chatState.open = false;
+            }
+        }
+
+        function resetChat() {
+            const list = document.getElementById('chatMessages');
+            if (list) {
+                list.innerHTML = '<p id="chatEmptyHint" class="text-center text-[11px] text-[#8c735b] py-6">아직 메시지가 없어요.<br>인사를 건네 보세요! 👋</p>';
+            }
+            chatState.unread = 0;
+            chatState.open = false;
+            renderChatUnread();
+            updateChatVisibility();
+        }
+
+        function renderChatUnread() {
+            const badge = document.getElementById('chatUnreadBadge');
+            if (!badge) return;
+            if (chatState.unread > 0) {
+                badge.textContent = chatState.unread > 9 ? '9+' : String(chatState.unread);
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        window.toggleChat = function () {
+            const panel = document.getElementById('chatPanel');
+            if (!panel) return;
+            chatState.open = !chatState.open;
+            panel.classList.toggle('hidden', !chatState.open);
+            panel.classList.toggle('flex', chatState.open);
+            if (chatState.open) {
+                // 헤더 바로 아래, 오른쪽 위에 붙여서 윷 던지기 버튼을 가리지 않게 함
+                const chrome = document.getElementById('topChrome');
+                panel.style.top = `${Math.max(0, chrome ? chrome.getBoundingClientRect().bottom : 48) + 6}px`;
+                chatState.unread = 0;
+                renderChatUnread();
+                const list = document.getElementById('chatMessages');
+                if (list) list.scrollTop = list.scrollHeight;
+                const input = document.getElementById('chatInput');
+                if (input && window.matchMedia('(pointer: fine)').matches) input.focus();
+            }
+        };
+
+        function appendChatMessage(team, text, isMine) {
+            const list = document.getElementById('chatMessages');
+            if (!list) return;
+            const hint = document.getElementById('chatEmptyHint');
+            if (hint) hint.remove();
+
+            const tMeta = getTeamMeta(team);
+            const row = document.createElement('div');
+            row.className = `flex flex-col ${isMine ? 'items-end' : 'items-start'}`;
+
+            const name = document.createElement('span');
+            name.className = 'text-[10px] font-extrabold mb-0.5';
+            name.style.color = tMeta.hex;
+            name.textContent = isMine ? `${tMeta.name} (나)` : tMeta.name;
+
+            const bubble = document.createElement('span');
+            bubble.className = 'max-w-[85%] px-2.5 py-1.5 rounded-xl border text-[12px] leading-snug break-words';
+            bubble.style.borderColor = tMeta.hex;
+            bubble.style.background = isMine ? tMeta.hex : '#ffffff';
+            bubble.style.color = isMine ? '#ffffff' : '#2b211b';
+            bubble.textContent = text;
+
+            row.appendChild(name);
+            row.appendChild(bubble);
+            list.appendChild(row);
+            while (list.children.length > 120) list.removeChild(list.firstChild);
+
+            const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+            if (isMine || nearBottom || !chatState.open) list.scrollTop = list.scrollHeight;
+        }
+
+        function receiveChat(msg) {
+            const text = String(msg.text || '').trim().slice(0, 100);
+            const team = Number(msg.team);
+            if (!text || ![0, 1, 2, 3].includes(team) || team === state.myTeam) return;
+            appendChatMessage(team, text, false);
+            if (!chatState.open) {
+                chatState.unread += 1;
+                renderChatUnread();
+            }
+            playTone(740, 'sine', 0.09, 0.1, 0);
+        }
+
+        function sendChatText(raw) {
+            const text = String(raw || '').trim().slice(0, 100);
+            if (!text || !roomLink || state.myTeam === null || state.myTeam === undefined) return false;
+            const now = Date.now();
+            if (now - chatState.lastSentAt < 400) return false; // 도배 방지
+            chatState.lastSentAt = now;
+            roomLink.send('CHAT', { team: state.myTeam, text });
+            appendChatMessage(state.myTeam, text, true);
+            return true;
+        }
+
+        window.submitChat = function (ev) {
+            if (ev) ev.preventDefault();
+            const input = document.getElementById('chatInput');
+            if (!input) return false;
+            if (sendChatText(input.value)) input.value = '';
+            return false;
+        };
+
+        window.sendChatQuick = function (text) {
+            sendChatText(text);
+        };
+
         /* --------------------------------------------------------------------------
            방 만들기 / 입장 / 나가기
            -------------------------------------------------------------------------- */
-        window.createOnlineRoom = async function (playerCount = 2) {
+        window.createOnlineRoom = async function (playerCount = 2, ruleset = 'variant') {
+            const nick = readNicknameInput();
+            if (!nick) {
+                setOnlineModalMessage('닉네임을 입력해주세요.');
+                const ni = document.getElementById('nicknameInput');
+                if (ni) ni.focus();
+                return;
+            }
+            rememberNickname(nick);
+            const pickedSkin = null;
             const btn2 = document.getElementById('createOnlineRoomBtn');
             const btn3 = document.getElementById('createOnlineRoom3Btn');
             try {
@@ -994,14 +1557,14 @@
                 if (btn3) btn3.disabled = true;
                 setOnlineModalMessage(`${playerCount}인 온라인 방을 생성하는 중입니다...`, false);
 
-                if (hasCloudConfig()) {
+                if (hasCloudConfig() && playerCount <= 3) {
                     try {
                         const user = await initOnlineBackend();
                         if (user) {
                             const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
                             window.leaveOnlineRoom();
                             const roomCode = generateRoomCode();
-                            startNewGame('online', { roomCode, myTeam: 0, playerCount, skipModalClose: true });
+                            startNewGame('online', { roomCode, myTeam: 0, playerCount, ruleset, skipModalClose: true });
                             onlineInfo.joined = 1;
                             onlineInfo.total = playerCount;
                             onlineInfo.closed = false;
@@ -1029,7 +1592,7 @@
                     }
                 }
 
-                startRoomHost(playerCount);
+                startRoomHost(playerCount, null, ruleset, nick, pickedSkin);
             } catch (err) {
                 setOnlineModalMessage(err.message || '방 생성에 실패했습니다. 잠시 후 다시 시도해주세요.');
             } finally {
@@ -1042,6 +1605,15 @@
             const inputEl = document.getElementById('joinRoomCodeInput');
             const btn = document.getElementById('joinOnlineRoomBtn');
             const shortCode = (inputEl?.value || '').trim().toUpperCase();
+            const nick = readNicknameInput();
+            if (!nick) {
+                setOnlineModalMessage('닉네임을 입력해주세요.');
+                const ni = document.getElementById('nicknameInput');
+                if (ni) ni.focus();
+                return;
+            }
+            rememberNickname(nick);
+            const pickedSkin = null;
 
             if (shortCode.length !== 6) {
                 setOnlineModalMessage('6자리 방 코드를 정확히 입력해주세요.');
@@ -1094,7 +1666,7 @@
                     }
                 }
 
-                await startRoomGuest(shortCode);
+                await startRoomGuest(shortCode, null, nick, pickedSkin);
             } catch (err) {
                 setOnlineModalMessage(err.message || '방 입장에 실패했습니다. 6자리 코드를 다시 확인해주세요.');
             } finally {
@@ -1108,10 +1680,14 @@
                 roomUnsubscribe = null;
             }
             closeRoomLink(true);
+            clearOnlineSession();
             state.roomCode = null;
             state.myTeam = null;
+            state.lobbyOpen = false;
+            renderLobby();
             const bar = document.getElementById('onlineStatusBar');
             if (bar) bar.classList.add('hidden');
+            resetChat();
         };
 
         function updateOnlineBanner(roomCode, myTeam) {
@@ -1122,11 +1698,38 @@
 
             bar.classList.remove('hidden');
             codeEl.textContent = roomCode;
-            const roleLabels = ['내 진영: 홍팀 (1번)', '내 진영: 청팀 (2번)', '내 진영: 녹팀 (3번)'];
-            const roleBg = ['bg-[#c83e37]', 'bg-[#235789]', 'bg-[#2f6f44]'];
-            roleEl.textContent = roleLabels[myTeam] || '내 진영: 홍팀';
-            roleEl.className = `px-2 py-0.5 rounded text-white font-bold ${roleBg[myTeam] || 'bg-[#c83e37]'}`;
+            const meta = getTeamMeta(myTeam);
+            roleEl.textContent = meta.name !== meta.teamName ? `${meta.teamName} · ${meta.name}` : `내 팀: ${meta.teamName}`;
+            roleEl.className = 'px-2 py-0.5 rounded text-white font-bold';
+            roleEl.style.background = meta.skin === 3 ? '#75706a' : (meta.skin === 1 ? '#b7791f' : meta.hex);
+            updateChatVisibility();
         }
+
+        // 페이지가 열릴 때 이전 온라인 대국이 남아 있으면 같은 방 · 같은 진영으로 복귀
+        window.tryResumeOnlineSession = function () {
+            if (hasCloudConfig()) return;
+            let saved = null;
+            try { saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { saved = null; }
+            if (!saved || !saved.roomCode || !saved.role) return;
+
+            setOnlineModalMessage('이전 대국에 다시 연결하는 중입니다...', false);
+            if (saved.role === 'host') {
+                try {
+                    startRoomHost(saved.playerCount || 2, saved);
+                } catch (err) {
+                    clearOnlineSession();
+                    setOnlineModalMessage('이전 방을 복구하지 못했습니다. 새로 시작해주세요.');
+                }
+            } else if (saved.clientKey) {
+                startRoomGuest(saved.roomCode, saved.clientKey, saved.nickname || '', Number.isInteger(saved.skin) ? saved.skin : null).catch((err) => {
+                    clearOnlineSession();
+                    setOnlineModalMessage(err.message || '이전 방에 다시 연결하지 못했습니다.');
+                });
+            } else {
+                clearOnlineSession();
+                setOnlineModalMessage('');
+            }
+        };
 
         window.copyRoomCode = function () {
             if (!state.roomCode) return;
@@ -1278,13 +1881,32 @@
             22: 27
         };
 
-        const CHURAK_MAP = {
-            8: 6,
-            27: 2
+        /* 윷놀이 종류: 전통 / 색다른 윷놀이 (특수 칸 · 빽도 · 꽝 · 낙 · 파워 게이지) */
+        const RULESETS = {
+            original: { key: 'original', name: '전통 윷놀이', special: false, backdo: false, fail: false, gauge: false },
+            variant: { key: 'variant', name: '색다른 윷놀이', special: true, backdo: true, fail: true, gauge: true }
         };
+        const CHURAK_FULL = { 8: 6, 27: 2 };
+        // 규칙에 따라 applyRuleset() 이 바꿉니다. (전통: 특수 칸 없음)
+        let CHURAK_MAP = { ...CHURAK_FULL };
+        let HEAVEN_NODE = 13;
+        let HELL_NODE = 18;
 
-        const HEAVEN_NODE = 13;
-        const HELL_NODE = 18;
+        function applyRuleset(key) {
+            const rules = RULESETS[key] || RULESETS.variant;
+            state.ruleset = rules.key;
+            state.rules = rules;
+            CHURAK_MAP = rules.special ? { ...CHURAK_FULL } : {};
+            HEAVEN_NODE = rules.special ? 13 : -1;
+            HELL_NODE = rules.special ? 18 : -1;
+
+            const track = document.getElementById('yutGaugeTrack');
+            const note = document.getElementById('gaugeOriginalNote');
+            if (track) track.classList.toggle('hidden', !rules.gauge);
+            if (note) note.classList.toggle('hidden', rules.gauge);
+            const badge = document.getElementById('rulesetBadge');
+            if (badge) badge.textContent = rules.key === 'original' ? '📜 전통 윷놀이' : '✨ 색다른 윷놀이';
+        }
 
         const FALLBACK_PREV = {
             0: 19,
@@ -1301,18 +1923,113 @@
            3. 게임 상태 관리 & 진영(홍팀 · 청팀 · 녹팀) 메타데이터
            ========================================================================== */
         const TEAM_META = [
-            { id: 0, name: '홍팀', short: '홍', hex: '#c83e37', bgClass: 'bg-[#c83e37]', hoverClass: 'hover:bg-[#b0322b]', borderClass: 'border-[#8c231e]', textClass: 'text-[#b8332a]', activeCardClass: 'bg-[#fff0ef] border-[#c83e37] ring-4 ring-[#c83e37]/25 shadow-lg scale-[1.03]' },
-            { id: 1, name: '청팀', short: '청', hex: '#235789', bgClass: 'bg-[#235789]', hoverClass: 'hover:bg-[#1b456e]', borderClass: 'border-[#143454]', textClass: 'text-[#235789]', activeCardClass: 'bg-[#ebf4fd] border-[#235789] ring-4 ring-[#235789]/25 shadow-lg scale-[1.03]' },
-            { id: 2, name: '녹팀', short: '녹', hex: '#2f6f44', bgClass: 'bg-[#2f6f44]', hoverClass: 'hover:bg-[#245735]', borderClass: 'border-[#193d25]', textClass: 'text-[#2f6f44]', activeCardClass: 'bg-[#ecfdf3] border-[#2f6f44] ring-4 ring-[#2f6f44]/25 shadow-lg scale-[1.03]' }
+            { id: 0, name: '병뚜껑팀', short: '병', hex: '#c83e37', light: '#e9766f', dark: '#7f1f1a', bgClass: 'bg-[#c83e37]', hoverClass: 'hover:bg-[#b0322b]', borderClass: 'border-[#8c231e]', textClass: 'text-[#b8332a]', activeCardClass: 'bg-[#fff0ef] border-[#c83e37] ring-4 ring-[#c83e37]/25 shadow-lg scale-[1.03]' },
+            { id: 1, name: '동전팀', short: '동', hex: '#d4a02a', light: '#f3d57a', dark: '#7a5410', bgClass: 'bg-[#b7791f]', hoverClass: 'hover:bg-[#9a6412]', borderClass: 'border-[#7c5210]', textClass: 'text-[#9a6412]', activeCardClass: 'bg-[#fff8e6] border-[#b7791f] ring-4 ring-[#b7791f]/25 shadow-lg scale-[1.03]' },
+            { id: 2, name: '칩팀', short: '칩', hex: '#235789', light: '#5b8fc4', dark: '#12304f', bgClass: 'bg-[#235789]', hoverClass: 'hover:bg-[#1b456e]', borderClass: 'border-[#143454]', textClass: 'text-[#235789]', activeCardClass: 'bg-[#ebf4fd] border-[#235789] ring-4 ring-[#235789]/25 shadow-lg scale-[1.03]' },
+            { id: 3, name: '조약돌팀', short: '돌', hex: '#8a857c', light: '#c4bfb5', dark: '#4a463f', bgClass: 'bg-[#75706a]', hoverClass: 'hover:bg-[#5e5a55]', borderClass: 'border-[#46423e]', textClass: 'text-[#5e5a55]', activeCardClass: 'bg-[#f1efec] border-[#75706a] ring-4 ring-[#75706a]/25 shadow-lg scale-[1.03]' }
         ];
 
-        function getTeamMeta(team) {
-            return TEAM_META[team] || TEAM_META[0];
+        function escapeHtml(v) {
+            return String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function cleanNickname(raw) {
+            let t = String(raw || '')
+                .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            return Array.from(t).slice(0, 8).join('').trim();
+        }
+
+        function nicknameInitial(nick) {
+            const c = Array.from(nick)[0] || '';
+            return c.toUpperCase();
+        }
+
+        const NICK_STORE_KEY = 'yut_nickname_v1';
+        function readNicknameInput() {
+            const el = document.getElementById('nicknameInput');
+            return cleanNickname(el ? el.value : '');
+        }
+        function rememberNickname(n) {
+            try { localStorage.setItem(NICK_STORE_KEY, n); } catch (e) {}
+        }
+        function prefillNickname() {
+            const el = document.getElementById('nicknameInput');
+            if (!el || el.value) return;
+            try { el.value = cleanNickname(localStorage.getItem(NICK_STORE_KEY) || ''); } catch (e) {}
+        }
+
+        // seat(차례 순번) -> skin(병뚜껑/동전/칩/조약돌) 매핑. 닉네임이 있으면 이름만 닉네임으로 표시
+        function completeSkins(chosen) {
+            const out = [];
+            (chosen || []).forEach(k => { if ([0, 1, 2, 3].includes(k) && !out.includes(k)) out.push(k); });
+            for (let k = 0; k < 4; k++) if (!out.includes(k)) out.push(k);
+            return out.slice(0, 4);
+        }
+
+        function getTeamMeta(seat) {
+            const skins = (state && state.skins) || [0, 1, 2, 3];
+            const skin = [0, 1, 2, 3].includes(skins[seat]) ? skins[seat] : (TEAM_META[seat] ? seat : 0);
+            const base = TEAM_META[skin];
+            const nick = (state.mode === 'online' && state.nicknames) ? state.nicknames[seat] : '';
+            return { ...base, skin, teamName: base.name, name: nick || base.name };
+        }
+
+        // 말 모양: 병뚜껑 / 동전 / 칩 / 조약돌
+        function drawPiece(parent, meta, cx, cy, r, count, stroke, sw) {
+            const g = createEl('g', {});
+            const skin = meta.skin;
+            if (skin === 0) {
+                const pts = [];
+                for (let k = 0; k < 24; k++) {
+                    const a = (Math.PI * 2 * k) / 24 - Math.PI / 2;
+                    const rr = k % 2 === 0 ? r * 1.04 : r * 0.9;
+                    pts.push(`${(cx + Math.cos(a) * rr).toFixed(2)},${(cy + Math.sin(a) * rr).toFixed(2)}`);
+                }
+                g.appendChild(createEl('polygon', { points: pts.join(' '), fill: meta.hex, stroke, 'stroke-width': sw, 'stroke-linejoin': 'round' }));
+                g.appendChild(createEl('circle', { cx, cy, r: r * 0.66, fill: meta.light, stroke: meta.dark, 'stroke-width': 1.4 }));
+                g.appendChild(createEl('circle', { cx, cy, r: r * 0.3, fill: meta.hex, stroke: meta.dark, 'stroke-width': 1 }));
+            } else if (skin === 1) {
+                g.appendChild(createEl('circle', { cx, cy, r, fill: meta.hex, stroke, 'stroke-width': sw }));
+                g.appendChild(createEl('circle', { cx, cy, r: r * 0.78, fill: meta.light, stroke: meta.dark, 'stroke-width': 1.4 }));
+                const t = createEl('text', { x: cx, y: cy + r * 0.34, 'text-anchor': 'middle', fill: meta.dark, 'font-size': (r * 1.0).toFixed(1), 'font-weight': '900' });
+                t.textContent = '₩';
+                g.appendChild(t);
+            } else if (skin === 2) {
+                g.appendChild(createEl('circle', { cx, cy, r, fill: meta.hex, stroke, 'stroke-width': sw }));
+                const rr = r * 0.82;
+                const dash = (Math.PI * 2 * rr) / 16;
+                g.appendChild(createEl('circle', { cx, cy, r: rr, fill: 'none', stroke: '#ffffff', 'stroke-width': r * 0.28, 'stroke-dasharray': `${dash.toFixed(2)} ${dash.toFixed(2)}` }));
+                g.appendChild(createEl('circle', { cx, cy, r: r * 0.5, fill: meta.light, stroke: '#ffffff', 'stroke-width': 1.5 }));
+                g.appendChild(createEl('circle', { cx, cy, r: r * 0.22, fill: meta.dark }));
+            } else {
+                g.appendChild(createEl('ellipse', { cx, cy, rx: r * 1.05, ry: r * 0.86, fill: meta.hex, stroke, 'stroke-width': sw, transform: `rotate(-18 ${cx} ${cy})` }));
+                g.appendChild(createEl('ellipse', { cx: cx - r * 0.3, cy: cy - r * 0.3, rx: r * 0.38, ry: r * 0.2, fill: meta.light, opacity: '0.75', transform: `rotate(-18 ${cx} ${cy})` }));
+                [[0.35, 0.25, 0.07], [0.1, 0.5, 0.06], [0.5, -0.1, 0.05], [-0.4, 0.3, 0.05]].forEach(([dx, dy, rad]) =>
+                    g.appendChild(createEl('circle', { cx: cx + r * dx, cy: cy + r * dy, r: r * rad, fill: meta.dark, opacity: '0.7' })));
+            }
+            if (count > 1) {
+                g.appendChild(createEl('circle', { cx: cx + r * 0.72, cy: cy + r * 0.72, r: 8.5, fill: '#2b211b', stroke: '#ffffff', 'stroke-width': 1.5 }));
+                const bt = createEl('text', { x: cx + r * 0.72, y: cy + r * 0.72 + 3.8, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': '11', 'font-weight': 'bold' });
+                bt.textContent = String(count);
+                g.appendChild(bt);
+            }
+            parent.appendChild(g);
+            return g;
+        }
+
+        // 대기석 등에 쓰는 작은 말 아이콘(SVG 요소)
+        function pieceIconSvg(meta, px = 32) {
+            const svg = createEl('svg', { viewBox: '-21 -21 42 42', width: px, height: px });
+            svg.style.display = 'block';
+            drawPiece(svg, meta, 0, 0, 17, 1, '#ffffff', 2);
+            return svg;
         }
 
         const state = {
-            mode: 'ai',           // 'ai' | 'pvp' | 'pvp3' | 'online'
-            playerCount: 2,       // 2인 또는 3인
+            mode: 'ai',           // 'ai' | 'pvp' | 'online'
+            playerCount: 2,       // 2 ~ 4인
             roomCode: null,
             myTeam: null,         // 온라인 모드일 때 내 진영 (0: 홍팀, 1: 청팀, 2: 녹팀)
             lastAction: null,
@@ -1324,14 +2041,19 @@
             selectedMoveId: null,
             selectedPieceKey: null, // 'waiting' | 'board-{pos}'
             isAnimating: false,
+            remoteAnimating: false, // 온라인: 다른 참가자의 이동 연출을 재생 중
+            timerDeadline: null,    // 제한 시간 종료 시각 (null: 타이머 없음)
+            autoPlaying: false,     // 시간 초과로 자동 진행 중
             gameOver: false,
             lastSticks: [true, false, false, false],
-            pieces: [[], [], []],
+            pieces: [[], [], [], []],
+            ruleset: 'variant',
+            rules: RULESETS.variant,
             turnStartPiecesSnapshot: null
         };
 
         function canLocalUserAct() {
-            if (state.isAnimating || state.gameOver) return false;
+            if (state.isAnimating || state.gameOver || state.autoPlaying || state.lobbyOpen) return false;
             if (state.mode === 'ai') return state.currentTurn === 0;
             if (state.mode === 'online') return state.currentTurn === state.myTeam;
             return true;
@@ -1498,6 +2220,13 @@
             if (!canLocalUserAct()) return;
             if (gaugeState.charging) return;
 
+            // 전통 규칙: 게이지 없이 버튼을 누르면 바로 던짐
+            if (!state.rules.gauge) {
+                ensureAudio();
+                performThrow({ isNak: false });
+                return;
+            }
+
             ensureAudio();
             hideGaugeFeedback();
             gaugeState.charging = true;
@@ -1551,7 +2280,7 @@
         function rollYutSticks(options = {}) {
             const sticks = [0, 1, 2, 3].map(() => Math.random() < 0.55);
 
-            if (options.isNak) {
+            if (options.isNak && state.rules.fail) {
                 return { sticks, code: 'NAK', name: '낙', steps: 0, bonus: false };
             }
 
@@ -1569,17 +2298,19 @@
             if (frontCount === 2) {
                 return { sticks, code: 'GAE', name: '개', steps: 2, bonus: false };
             }
-            if (!sticks[0]) {
+            if (!sticks[0] && state.rules.backdo) {
                 return { sticks, code: 'BACKDO', name: '빽도', steps: -1, bonus: false };
             }
-            if (!sticks[3]) {
+            if (!sticks[3] && state.rules.fail) {
                 return { sticks, code: 'KKWANG', name: '꽝', steps: 0, bonus: false };
             }
             return { sticks, code: 'DO', name: '도', steps: 1, bonus: false };
         }
 
         function switchTurn() {
+            state.autoPlaying = false;
             state.currentTurn = (state.currentTurn + 1) % state.playerCount;
+            resetTurnTimer();
             state.throwsLeft = 1;
             state.pendingMoves = [];
             state.selectedMoveId = null;
@@ -1662,6 +2393,8 @@
                 if (!state.selectedMoveId) {
                     state.selectedMoveId = moveId;
                 }
+                if (state.autoPlaying) state.timerDeadline = null; // 자동 진행 중에는 타이머 없음
+                else resetTurnTimer(); // 마지막 윷을 던진 시점 기준으로 다시 45초
 
                 const bonusText = isYutOrMo ? ' (한 번 더!)' : '';
                 addLog(`${teamName}이(가) 윷을 던져 [${outcome.name}]이(가) 나왔습니다.${bonusText}`);
@@ -1688,6 +2421,9 @@
 
                 if (state.mode === 'ai' && state.currentTurn === 1 && !state.gameOver) {
                     setTimeout(runAiStep, 750);
+                }
+                if (state.autoPlaying && !state.gameOver) {
+                    setTimeout(autoPlayStep, 700); // 자동으로 던진 윷의 패를 이어서 사용
                 }
             }, 600);
         }
@@ -1765,11 +2501,11 @@
                         <span class="text-[11px] font-black text-[#704b24]/85 leading-none">✕</span>
                         <span class="text-[11px] font-black text-[#704b24]/85 leading-none">✕</span>
                     `;
-                } else if (idx === 0) {
+                } else if (idx === 0 && state.rules.backdo) {
                     stick.innerHTML = `
                         <span class="px-1 py-0.5 rounded bg-[#b8332a]/90 text-[#fff7e6] text-[10px] font-black font-traditional leading-tight tracking-tighter shadow-xs">빽<br>도</span>
                     `;
-                } else if (idx === 3) {
+                } else if (idx === 3 && state.rules.fail) {
                     stick.innerHTML = `
                         <span class="px-1 py-0.5 rounded bg-[#3b2618]/90 text-[#ffd166] text-[11px] font-black font-traditional leading-none shadow-xs">꽝</span>
                     `;
@@ -1818,7 +2554,7 @@
         /* ==========================================================================
            6. 말 이동 실행, 잡기, 업기, 완주 및 특수 칸 연출
            ========================================================================== */
-        function animatePiecePath(group, team, onComplete) {
+        function animatePiecePath(group, team, onComplete, holdMover = false) {
             const path = group.dest.path || [];
             if (path.length <= 1) {
                 onComplete();
@@ -1838,21 +2574,7 @@
             }
 
             const mover = createEl('g', {});
-            mover.appendChild(createEl('circle', {
-                cx: 0, cy: 0, r: 18,
-                fill: tMeta.hex,
-                stroke: '#ffd166',
-                'stroke-width': '3'
-            }));
-            const label = createEl('text', {
-                x: 0, y: 4.5,
-                'text-anchor': 'middle',
-                fill: '#ffffff',
-                'font-size': count > 1 ? '12' : '13',
-                'font-weight': 'bold'
-            });
-            label.textContent = count > 1 ? `${tMeta.short}×${count}` : tMeta.short;
-            mover.appendChild(label);
+            drawPiece(mover, tMeta, 0, 0, 18, count, '#ffd166', 3);
             svg.appendChild(mover);
 
             let stepIdx = 0;
@@ -1860,8 +2582,13 @@
 
             function hopToNext() {
                 if (stepIdx >= path.length - 1) {
-                    mover.remove();
-                    onComplete();
+                    if (holdMover) {
+                        // 최종 상태가 화면에 반영될 때까지 도착한 말을 그대로 남겨 둠 (깜빡임 방지)
+                        onComplete(mover);
+                    } else {
+                        mover.remove();
+                        onComplete();
+                    }
                     return;
                 }
 
@@ -1914,21 +2641,7 @@
             const flyY = (dy * 0.45 + perpY * dirSign * 0.85) * 135;
 
             const koGroup = createEl('g', {});
-            koGroup.appendChild(createEl('circle', {
-                cx: 0, cy: 0, r: 17,
-                fill: oppMeta.hex,
-                stroke: '#ffffff',
-                'stroke-width': '2.5'
-            }));
-            const label = createEl('text', {
-                x: 0, y: 4.5,
-                'text-anchor': 'middle',
-                fill: '#ffffff',
-                'font-size': count > 1 ? '12' : '13',
-                'font-weight': 'bold'
-            });
-            label.textContent = count > 1 ? `${oppMeta.short}×${count}` : oppMeta.short;
-            koGroup.appendChild(label);
+            drawPiece(koGroup, oppMeta, 0, 0, 17, count, '#ffffff', 2.5);
             svg.appendChild(koGroup);
 
             const duration = 560;
@@ -1997,21 +2710,7 @@
             const pieceG = createEl('g', {
                 transform: `translate(${node.x}, ${node.y})`
             });
-            pieceG.appendChild(createEl('circle', {
-                cx: 0, cy: 0, r: 18,
-                fill: tMeta.hex,
-                stroke: '#fde68a',
-                'stroke-width': '3.2'
-            }));
-            const label = createEl('text', {
-                x: 0, y: 4.5,
-                'text-anchor': 'middle',
-                fill: '#ffffff',
-                'font-size': count > 1 ? '12' : '13',
-                'font-weight': 'bold'
-            });
-            label.textContent = count > 1 ? `${tMeta.short}×${count}` : tMeta.short;
-            pieceG.appendChild(label);
+            drawPiece(pieceG, tMeta, 0, 0, 18, count, '#fde68a', 3.2);
             fxGroup.appendChild(pieceG);
 
             const stars = [
@@ -2099,21 +2798,7 @@
             const pieceG = createEl('g', {
                 transform: `translate(${node.x}, ${node.y})`
             });
-            pieceG.appendChild(createEl('circle', {
-                cx: 0, cy: 0, r: 18,
-                fill: tMeta.hex,
-                stroke: '#c084fc',
-                'stroke-width': '2.8'
-            }));
-            const label = createEl('text', {
-                x: 0, y: 4.5,
-                'text-anchor': 'middle',
-                fill: '#ffffff',
-                'font-size': count > 1 ? '12' : '13',
-                'font-weight': 'bold'
-            });
-            label.textContent = count > 1 ? `${tMeta.short}×${count}` : tMeta.short;
-            pieceG.appendChild(label);
+            drawPiece(pieceG, tMeta, 0, 0, 18, count, '#c084fc', 2.8);
             fxGroup.appendChild(pieceG);
 
             svg.appendChild(fxGroup);
@@ -2169,21 +2854,7 @@
 
             const tMeta = getTeamMeta(team);
             const flyingGroup = createEl('g', {});
-            flyingGroup.appendChild(createEl('circle', {
-                cx: 0, cy: 0, r: 18,
-                fill: tMeta.hex,
-                stroke: '#fb7185',
-                'stroke-width': '3.2'
-            }));
-            const label = createEl('text', {
-                x: 0, y: 4.5,
-                'text-anchor': 'middle',
-                fill: '#ffffff',
-                'font-size': count > 1 ? '12' : '13',
-                'font-weight': 'bold'
-            });
-            label.textContent = count > 1 ? `${tMeta.short}×${count}` : tMeta.short;
-            flyingGroup.appendChild(label);
+            drawPiece(flyingGroup, tMeta, 0, 0, 18, count, '#fb7185', 3.2);
             svg.appendChild(flyingGroup);
 
             const duration = 640;
@@ -2219,6 +2890,71 @@
             requestAnimationFrame(step);
         }
 
+        /* 온라인: 다른 참가자가 한 이동을 내 화면에서 똑같이 재생 (게임 상태는 건드리지 않고 화면 연출만) */
+        function playRemoteMoveAnimation(ev) {
+            if (!ev || state.mode !== 'online' || state.gameOver) return;
+            if (ev.team === state.myTeam) return;
+            // 이미 최종 상태가 도착했다면(순서 역전) 연출을 건너뜀
+            if ((ev.rev || 0) < (state.rev || 0)) return;
+            const svg = document.getElementById('yutBoardSvg');
+            if (!svg || !Array.isArray(ev.path) || ev.path.length === 0) return;
+            if (state.remoteAnimating) return;
+            // 다른 탭을 보고 있으면(화면이 숨겨져 애니메이션이 멈춤) 연출은 건너뛰고 상태만 반영
+            if (document.hidden) return;
+
+            state.remoteAnimating = true;
+            const safetyTimer = setTimeout(() => { state.remoteAnimating = false; }, 4500);
+            const done = () => {
+                clearTimeout(safetyTimer);
+                state.remoteAnimating = false;
+            };
+
+            const fakeGroup = {
+                type: ev.pieceType,
+                pieces: new Array(Math.max(1, ev.count || 1)).fill(null),
+                dest: { path: ev.path }
+            };
+
+            const holdGhost = (ev.kind === 'normal' || ev.kind === undefined || ev.kind === null);
+            animatePiecePath(fakeGroup, ev.team, (mover) => {
+                if (mover) holdRemoteGhost(mover);
+                if (ev.kind === 'heaven') {
+                    playBonusSound();
+                    animateHeavenAscension(HEAVEN_NODE, null, ev.team, fakeGroup.pieces.length, done);
+                } else if (ev.kind === 'hell') {
+                    playFailSound();
+                    animateHellPitDrop(HELL_NODE, null, ev.team, fakeGroup.pieces.length, done);
+                } else if (ev.kind === 'churak' && ev.churakTo !== null && ev.churakTo !== undefined) {
+                    // 추락 칸에 잠시 멈춰 떨리다가 아래 칸으로 떨어짐
+                    const from = BOARD_NODES[ev.destPos];
+                    const tMeta = getTeamMeta(ev.team);
+                    const ghost = createEl('g', { class: 'churak-shaking' });
+                    drawPiece(ghost, tMeta, from.x, from.y, 17, fakeGroup.pieces.length, '#fb7185', 3);
+                    svg.appendChild(ghost);
+                    playFailSound();
+                    setTimeout(() => {
+                        ghost.remove();
+                        animateChurakFall(ev.destPos, ev.churakTo, ev.team, fakeGroup.pieces.length, done);
+                    }, 420);
+                } else {
+                    if (ev.kind === 'goal') playBonusSound(); else playMoveSound();
+                    done();
+                }
+            }, holdGhost);
+        }
+
+        let remoteGhostEl = null;
+        let remoteGhostTimer = null;
+        function clearRemoteGhost() {
+            if (remoteGhostTimer) { clearTimeout(remoteGhostTimer); remoteGhostTimer = null; }
+            if (remoteGhostEl) { try { remoteGhostEl.remove(); } catch (e) {} remoteGhostEl = null; }
+        }
+        function holdRemoteGhost(el) {
+            clearRemoteGhost();
+            remoteGhostEl = el;
+            remoteGhostTimer = setTimeout(clearRemoteGhost, 3000);
+        }
+
         function executeMoveGroup(group) {
             if (state.isAnimating || state.gameOver) return;
             const moveIdx = state.pendingMoves.findIndex(m => m.id === state.selectedMoveId);
@@ -2237,6 +2973,27 @@
             state.selectedPieceKey = null;
 
             renderAll();
+
+            // 온라인: 다른 참가자 화면에서도 같은 이동 연출을 재생하도록 연출 정보를 먼저 보냅니다.
+            if (state.mode === 'online' && window.broadcastMoveAnim) {
+                const destPos = group.dest.pos;
+                let animKind = 'normal';
+                let churakTo = null;
+                if (group.dest.status === 'goal') animKind = 'goal';
+                else if (destPos === HEAVEN_NODE) animKind = 'heaven';
+                else if (destPos === HELL_NODE) animKind = 'hell';
+                else if (CHURAK_MAP[destPos] !== undefined) { animKind = 'churak'; churakTo = CHURAK_MAP[destPos]; }
+                window.broadcastMoveAnim({
+                    team,
+                    count,
+                    pieceType: group.type,
+                    path: group.dest.path || [],
+                    kind: animKind,
+                    destPos: destPos ?? null,
+                    churakTo,
+                    rev: state.rev || 0
+                });
+            }
 
             animatePiecePath(group, team, () => {
                 let capturedCount = 0;
@@ -2336,6 +3093,7 @@
                             const isCaptureBonusAllowed = usedMove.code !== 'YUT' && usedMove.code !== 'MO';
                             if (isCaptureBonusAllowed) {
                                 state.throwsLeft += 1;
+                                resetTurnTimer();
                                 addLog(`⚔️ ${teamName}이(가) [${usedMove.name}]로 상대 말 ${capturedCount}개를 잡고 윷을 한 번 더 던집니다! (남은 기회 ${state.throwsLeft}회)`);
                             } else {
                                 addLog(`⚔️ ${teamName}이(가) [${usedMove.name}]로 상대 말 ${capturedCount}개를 잡았습니다! (${usedMove.name} 보너스로 진행)`);
@@ -2358,7 +3116,7 @@
                             state.gameOver = true;
                             renderAll();
                             if (state.mode === 'online' && window.syncOnlineRoomState) {
-                                window.syncOnlineRoomState({ type: 'MOVE', byTeam: team });
+                                window.syncOnlineRoomState({ type: 'MOVE', byTeam: team, knockout: knockoutInfo });
                             }
                             if (knockoutInfo) {
                                 animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
@@ -2371,6 +3129,10 @@
                             renderAll();
                             if (knockoutInfo) {
                                 animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
+                                // 곧바로 차례가 넘어가며 동기화되므로, 잡기 연출 정보를 그 동기화에 함께 실어 보냅니다.
+                                if (state.mode === 'online') {
+                                    state.lastAction = { type: 'MOVE', byTeam: team, knockout: knockoutInfo, id: `${Date.now()}_${Math.random()}` };
+                                }
                             }
                             setTimeout(() => {
                                 if (state.pendingMoves.length > 0) {
@@ -2383,7 +3145,7 @@
 
                         renderAll();
                         if (state.mode === 'online' && window.syncOnlineRoomState) {
-                            window.syncOnlineRoomState({ type: 'MOVE', byTeam: team });
+                            window.syncOnlineRoomState({ type: 'MOVE', byTeam: team, knockout: knockoutInfo });
                         }
                         if (knockoutInfo) {
                             animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
@@ -2391,6 +3153,9 @@
 
                         if (state.mode === 'ai' && team === 1 && !state.gameOver) {
                             setTimeout(runAiStep, 700);
+                        }
+                        if (state.autoPlaying && !state.gameOver) {
+                            setTimeout(autoPlayStep, 650);
                         }
                     };
 
@@ -2467,7 +3232,177 @@
             if (state.mode === 'ai' && team === 1 && !state.gameOver) {
                 setTimeout(runAiStep, 700);
             }
+            if (state.autoPlaying && !state.gameOver) {
+                setTimeout(autoPlayStep, 650);
+            }
         }
+
+        /* ==========================================================================
+           6-1. 제한 시간 (차례 시작 / 마지막 윷 던진 뒤 45초, 10초 전부터 화면 표시)
+           - 시간이 지나면 남은 던지기 기회는 포기하고, 가진 패를 자동으로 모두 쓴 뒤 차례를 넘깁니다.
+           - 온라인에서는 현재 차례인 사람의 기기가 시간을 재고 자동 진행하며,
+             다른 참가자 화면에는 상태 동기화로 남은 시간이 함께 전달됩니다.
+           ========================================================================== */
+        let TURN_LIMIT_MS = 45000;
+        const TURN_WARN_MS = 10000;
+        let lastTimerSecond = null;
+
+        function resetTurnTimer() {
+            state.timerDeadline = Date.now() + TURN_LIMIT_MS;
+        }
+
+        function isTimerOwner() {
+            if (state.mode === 'ai') return state.currentTurn === 0;
+            if (state.mode === 'online') return state.currentTurn === state.myTeam;
+            return true;
+        }
+
+        function timerIsRunning() {
+            if (state.gameOver || state.autoPlaying) return false;
+            if (state.timerDeadline === null || state.timerDeadline === undefined) return false;
+            if (state.mode === 'ai' && state.currentTurn !== 0) return false;
+            return true;
+        }
+
+        function chooseAutoMove(team) {
+            let best = null;
+            let bestScore = -Infinity;
+            for (const move of state.pendingMoves) {
+                for (const g of getMovableGroups(team, move.steps)) {
+                    let score = 0;
+                    if (g.dest.status === 'goal' || g.dest.pos === HEAVEN_NODE) {
+                        score += 125 * g.pieces.length;
+                    } else if (g.dest.pos === HELL_NODE) {
+                        score -= 130 * g.pieces.length;
+                    } else {
+                        const rawPos = g.dest.pos;
+                        const tPos = CHURAK_MAP[rawPos] !== undefined ? CHURAK_MAP[rawPos] : rawPos;
+                        let oppCount = 0;
+                        for (let t = 0; t < state.playerCount; t++) {
+                            if (t === team) continue;
+                            oppCount += state.pieces[t].filter(p => p.status === 'board' && p.pos === tPos).length;
+                        }
+                        const ownCount = state.pieces[team].filter(p => p.status === 'board' && p.pos === tPos && !g.pieces.includes(p)).length;
+                        if (CHURAK_MAP[rawPos] !== undefined) score -= (rawPos === 27 ? 55 : 22);
+                        if (oppCount > 0) score += 95 * oppCount;
+                        if (ownCount > 0) score += 35;
+                        if (tPos === 5 || tPos === 10 || tPos === 22) score += 28;
+                        if (g.type === 'waiting') score += 18;
+                        score += move.steps * 3;
+                    }
+                    if (score > bestScore) {
+                        bestScore = score;
+                        best = { move, group: g };
+                    }
+                }
+            }
+            return best;
+        }
+
+        function autoPlayStep() {
+            if (!state.autoPlaying) return;
+            if (state.gameOver) {
+                state.autoPlaying = false;
+                return;
+            }
+            if (state.isAnimating) {
+                setTimeout(autoPlayStep, 300);
+                return;
+            }
+            const team = state.currentTurn;
+            state.throwsLeft = 0; // 시간 초과: 남은 던지기 기회는 사라짐
+
+            const best = state.pendingMoves.length > 0 ? chooseAutoMove(team) : null;
+            if (!best) {
+                if (state.pendingMoves.length > 0) {
+                    addLog(`${getTeamMeta(team).name}의 남은 패로 이동할 수 있는 말이 없어 차례를 넘깁니다.`);
+                }
+                switchTurn(); // autoPlaying 해제 + 새 타이머
+                return;
+            }
+
+            state.selectedMoveId = best.move.id;
+            state.selectedPieceKey = best.group.type === 'waiting' ? 'waiting' : `board-${best.group.rep.pos}`;
+            renderAll();
+            setTimeout(() => {
+                if (!state.autoPlaying || state.gameOver) return;
+                executeMoveGroup(best.group);
+            }, 350);
+        }
+
+        function handleTurnTimeout() {
+            if (state.gameOver || state.autoPlaying) return;
+            if (state.isAnimating) {
+                state.timerDeadline = Date.now() + 400; // 연출이 끝난 뒤 다시 확인
+                return;
+            }
+            const team = state.currentTurn;
+            // 던지기 게이지를 누르고 있던 중이라면 던지지 않고 조용히 취소
+            if (gaugeState.charging) {
+                gaugeState.charging = false;
+                if (gaugeState.rafId) {
+                    cancelAnimationFrame(gaugeState.rafId);
+                    gaugeState.rafId = null;
+                }
+                updateGaugeVisual(0);
+            }
+            addLog(`⏰ ${getTeamMeta(team).name}이(가) 제한 시간(${Math.round(TURN_LIMIT_MS / 1000)}초)을 넘겨 자동으로 진행합니다.`);
+            playFailSound();
+            const needsAutoThrow = state.pendingMoves.length === 0 && state.throwsLeft > 0;
+            state.autoPlaying = true;
+            state.timerDeadline = null;
+            state.selectedMoveId = null;
+            state.selectedPieceKey = null;
+            renderAll();
+            if (needsAutoThrow) {
+                // 아직 윷을 한 번도 던지지 않았다면 대신 한 번 던져 줍니다.
+                addLog(`🎲 ${getTeamMeta(team).name}이(가) 윷을 던지지 않아 대신 던집니다.`);
+                const autoThrow = () => {
+                    if (!state.autoPlaying || state.gameOver) return;
+                    if (state.isAnimating) { setTimeout(autoThrow, 250); return; }
+                    performThrow();
+                };
+                setTimeout(autoThrow, 500);
+            } else {
+                setTimeout(autoPlayStep, 400);
+            }
+        }
+
+        function timerTick() {
+            const badge = document.getElementById('turnTimerBadge');
+            const textEl = document.getElementById('turnTimerText');
+            if (!badge || !textEl) return;
+
+            if (!timerIsRunning()) {
+                badge.classList.add('hidden');
+                lastTimerSecond = null;
+                return;
+            }
+
+            const remain = state.timerDeadline - Date.now();
+            if (remain <= TURN_WARN_MS) {
+                const secs = Math.max(0, Math.ceil(remain / 1000));
+                const teamName = getTeamMeta(state.currentTurn).name;
+                const mine = state.mode === 'online' ? state.currentTurn === state.myTeam : true;
+                textEl.textContent = `${teamName} ${secs}초 남음`;
+                badge.classList.remove('hidden');
+                badge.classList.toggle('animate-pulse', secs <= 5);
+                badge.style.background = secs <= 5 ? '#991b1b' : '#b8332a';
+                if (secs !== lastTimerSecond) {
+                    lastTimerSecond = secs;
+                    if (mine && secs > 0 && secs <= 5) playTone(880, 'square', 0.06, 0.07, 0);
+                }
+            } else {
+                badge.classList.add('hidden');
+                lastTimerSecond = null;
+            }
+
+            if (remain <= 0 && isTimerOwner()) {
+                handleTurnTimeout();
+            }
+        }
+
+        setInterval(timerTick, 200);
 
         /* ==========================================================================
            7. AI 전략 엔진 (청팀)
@@ -2503,8 +3438,7 @@
                         const oppCount = state.pieces[0].filter(p => p.status === 'board' && p.pos === tPos).length;
                         const ownCount = state.pieces[1].filter(p => p.status === 'board' && p.pos === tPos).length;
 
-                        if (rawPos === 27) score -= 55;
-                        else if (rawPos === 8) score -= 22;
+                        if (CHURAK_MAP[rawPos] !== undefined) score -= (rawPos === 27 ? 55 : 22);
                         if (oppCount > 0) score += 95 * oppCount;
                         if (ownCount > 0) score += 35;
                         if (tPos === 5 || tPos === 10 || tPos === 22) score += 28;
@@ -2620,6 +3554,7 @@
             }));
             svg.appendChild(startGuide);
 
+            if (state.rules.special) {
             const churak1From = BOARD_NODES[8];
             const churak1To = BOARD_NODES[6];
             const churakGuide1 = createEl('g', {});
@@ -2780,6 +3715,7 @@
             hellText.textContent = '지옥';
             hellDecor.appendChild(hellText);
             svg.appendChild(hellDecor);
+            }
 
             const isHumanTurn = canLocalUserAct();
             const allMoveOptions = [];
@@ -2933,22 +3869,7 @@
                     }));
                 }
 
-                pg.appendChild(createEl('circle', {
-                    cx: node.x, cy: node.y, r: 17,
-                    fill: tMeta.hex,
-                    stroke: '#ffffff',
-                    'stroke-width': '2.5'
-                }));
-
-                const txt = createEl('text', {
-                    x: node.x, y: node.y + 4.5,
-                    'text-anchor': 'middle',
-                    fill: '#ffffff',
-                    'font-size': count > 1 ? '12' : '13',
-                    'font-weight': 'bold'
-                });
-                txt.textContent = count > 1 ? `${tMeta.short}×${count}` : tMeta.short;
-                pg.appendChild(txt);
+                drawPiece(pg, tMeta, node.x, node.y, 17, count, '#ffffff', 2.5);
 
                 svg.appendChild(pg);
             });
@@ -3088,14 +4009,16 @@
                 throwBtn.className = `${baseBtnLayout} text-white/70 bg-stone-400 cursor-not-allowed`;
             } else if (!isHumanTurn) {
                 throwBtn.disabled = true;
-                const waitingOpponentText = state.mode === 'online'
-                    ? `${teamName} 차례<br>기다리는 중...`
-                    : '청팀(AI)<br>생각 중...';
+                const waitingOpponentText = state.autoPlaying
+                    ? '시간 초과<br>자동 진행 중...'
+                    : state.mode === 'online'
+                    ? `${escapeHtml(teamName)} 차례<br>기다리는 중...`
+                    : (state.mode === 'ai' && state.currentTurn !== 0 ? escapeHtml(getTeamMeta(state.currentTurn).name) + '(AI)<br>생각 중...' : '진행 중...');
                 throwBtn.innerHTML = `<span class="pointer-events-none select-none">${waitingOpponentText}</span>`;
                 throwBtn.className = `${baseBtnLayout} text-white bg-stone-500/80 cursor-not-allowed`;
             } else if (state.throwsLeft > 0 && !state.isAnimating) {
                 throwBtn.disabled = false;
-                throwBtn.innerHTML = `<span class="pointer-events-none select-none">${teamName} 윷 던지기!</span>`;
+                throwBtn.innerHTML = `<span class="pointer-events-none select-none">${escapeHtml(teamName)} 윷 던지기!</span>`;
                 throwBtn.className = `${baseBtnLayout} text-white shadow-lg border-b-4 transition cursor-pointer touch-none ${tMeta.bgClass} ${tMeta.hoverClass} ${tMeta.borderClass}`;
             } else {
                 throwBtn.disabled = true;
@@ -3130,13 +4053,14 @@
 
         function renderBoardCorners() {
             const isHumanTurn = canLocalUserAct();
-            const greenContainer = document.getElementById('boardCornerTeam2');
-            if (greenContainer) {
-                if (state.playerCount >= 3) {
-                    greenContainer.classList.remove('hidden');
+            for (let t = 0; t < 4; t++) {
+                const c = document.getElementById(`boardCornerTeam${t}`);
+                if (!c) continue;
+                if (t >= state.playerCount) {
+                    c.classList.add('hidden');
+                    c.innerHTML = '';
                 } else {
-                    greenContainer.classList.add('hidden');
-                    greenContainer.innerHTML = '';
+                    c.classList.remove('hidden');
                 }
             }
 
@@ -3146,7 +4070,7 @@
                 container.innerHTML = '';
 
                 const tMeta = getTeamMeta(t);
-                const isHorizontalBar = (t === 2);
+                const isHorizontalBar = (t >= 2);
                 const isCurrent = state.currentTurn === t;
                 const waitingPieces = state.pieces[t].filter(p => p.status === 'waiting');
                 const boardPieces = state.pieces[t].filter(p => p.status === 'board');
@@ -3166,11 +4090,11 @@
                     <div class="text-center leading-tight">
                         <div class="text-xs font-extrabold flex items-center justify-center gap-1 ${tMeta.textClass}">
                             ${(isCurrent && !state.gameOver) ? `<span class="w-2 h-2 rounded-full ${tMeta.bgClass}"></span>` : ''}
-                            <span>${tMeta.name}</span>
+                            <span>${escapeHtml(tMeta.name)}</span>
                             ${(state.mode === 'online' && state.myTeam === t) ? '<span class="px-1 rounded bg-[#2b211b] text-white text-[9px] font-black">나</span>' : ''}
                         </div>
                         <div class="text-[10px] font-semibold ${isCurrent && !state.gameOver ? tMeta.textClass : 'text-[#6b533e]'}">
-                            ${(isCurrent && !state.gameOver) ? '내 차례 대기석' : '대기석'}
+                            ${state.mode === 'online' ? escapeHtml(tMeta.teamName) + ' · ' : ''}${(isCurrent && !state.gameOver) ? '내 차례' : '대기석'}
                         </div>
                     </div>
                     <div id="cornerPieces${t}" class="${isHorizontalBar ? 'flex flex-row items-center justify-center gap-2 min-h-[34px]' : 'flex flex-row sm:flex-col items-center justify-center gap-2 min-h-[34px] sm:min-h-[156px]'}"></div>
@@ -3188,8 +4112,8 @@
                             ? 'ring-4 ring-[#b8332a] shadow-md cursor-pointer'
                             : 'ring-4 ring-amber-400 cursor-pointer')
                         : 'cursor-default';
-                    btn.className = `w-8 h-8 rounded-full ${tMeta.bgClass} text-white font-bold text-xs flex items-center justify-center shadow border-2 border-white/90 shrink-0 ${highlightCls}`;
-                    btn.textContent = tMeta.short;
+                    btn.className = `w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${highlightCls}`;
+                    btn.appendChild(pieceIconSvg(tMeta, 32));
 
                     if (canStartNew && idx === 0) {
                         btn.title = isWaitingSelected
@@ -3211,9 +4135,9 @@
 
                 boardPieces.forEach(() => {
                     const onBoardBadge = document.createElement('div');
-                    onBoardBadge.className = `w-8 h-8 rounded-full ${tMeta.bgClass} grayscale opacity-55 text-white font-bold text-xs flex items-center justify-center shadow-inner border-2 border-dashed border-stone-300 shrink-0 cursor-default`;
+                    onBoardBadge.className = 'w-8 h-8 rounded-full grayscale opacity-55 flex items-center justify-center shrink-0 cursor-default';
                     onBoardBadge.title = '판에 출전 중인 말';
-                    onBoardBadge.textContent = tMeta.short;
+                    onBoardBadge.appendChild(pieceIconSvg(tMeta, 32));
                     piecesGrid.appendChild(onBoardBadge);
                 });
 
@@ -3242,8 +4166,14 @@
             if (mode !== 'online' && window.leaveOnlineRoom) {
                 window.leaveOnlineRoom();
             }
-            const resolvedPlayerCount = options.playerCount || (mode === 'pvp3' ? 3 : 2);
+            const resolvedPlayerCount = mode === 'ai'
+                ? 2
+                : Math.min(4, Math.max(2, options.playerCount || 2));
+            applyRuleset(options.ruleset || 'variant');
             state.mode = mode;
+            state.lobbyOpen = false;
+            state.nicknames = ['', '', '', ''];
+            state.skins = completeSkins(options.skins);
             state.playerCount = resolvedPlayerCount;
             state.roomCode = options.roomCode || null;
             state.myTeam = options.myTeam !== undefined ? options.myTeam : null;
@@ -3256,11 +4186,13 @@
             state.selectedMoveId = null;
             state.selectedPieceKey = null;
             state.isAnimating = false;
+            state.remoteAnimating = false;
+            state.autoPlaying = false;
             state.gameOver = false;
             state.lastSticks = [true, false, false, false];
             updateGaugeVisual(0);
 
-            state.pieces = [0, 1, 2].map(teamId =>
+            state.pieces = [0, 1, 2, 3].map(teamId =>
                 [0, 1, 2, 3].map(id => ({ id, team: teamId, status: 'waiting', pos: null, prevPos: null }))
             );
             state.turnStartPiecesSnapshot = clonePiecesSnapshot(state.pieces);
@@ -3272,25 +4204,166 @@
             const logEl = document.getElementById('gameLog');
             if (logEl) logEl.innerHTML = '';
 
+            const rulesName = state.rules.name;
             const modeLabel = mode === 'ai'
-                ? '1인용 AI 대전'
-                : (mode === 'pvp3'
-                    ? '3인용 함께하기 (홍팀·청팀·녹팀)'
-                    : (mode === 'online'
-                        ? `${resolvedPlayerCount}인 온라인 대전 (방 코드: ${state.roomCode})`
-                        : '2인용 함께하기'));
+                ? `1인 플레이 · AI 대결 (${rulesName})`
+                : (mode === 'online'
+                    ? `${resolvedPlayerCount}인 온라인 대전 · ${rulesName} (방 코드: ${state.roomCode})`
+                    : `${resolvedPlayerCount}인 한 기기 함께하기 · ${rulesName}`);
             addLog(`${modeLabel} 대국이 시작되었습니다.`);
+            resetTurnTimer();
             renderAll();
         }
 
         function showWinModal(winnerTeam) {
             const tMeta = getTeamMeta(winnerTeam);
-            const name = winnerTeam === 1 && state.mode === 'ai' ? '청팀 (AI)' : tMeta.name;
+            const name = winnerTeam === 1 && state.mode === 'ai' ? `${tMeta.name} (AI)` : tMeta.name;
             document.getElementById('winTitle').textContent = `🎉 ${name} 승리!`;
+            document.getElementById('winSubtitle').textContent = '4개의 말이 모두 무사히 완주했습니다.';
             document.getElementById('winTitle').className = `text-2xl font-black font-traditional mb-1 ${tMeta.textClass}`;
             document.getElementById('winModal').classList.remove('hidden');
             playCaptureSound();
         }
+
+        /* ----- 게임 시작 설정 모달 (1인 플레이 / 온라인 대전 / 한 기기) ----- */
+        const setupSel = {
+            localOpp: 'ai', localCount: '2', localRules: 'variant',
+            onlineCount: '2', onlineRules: 'variant',
+            localTeams: [0], onlineTeam: null, takenTeams: []
+        };
+
+        function teamBtnEl(skin, disabled, order) {
+            const meta = TEAM_META[skin];
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'team-btn';
+            b.disabled = Boolean(disabled);
+            b.appendChild(pieceIconSvg({ ...meta, skin }, 34));
+            const nm = document.createElement('span');
+            nm.textContent = meta.name;
+            b.appendChild(nm);
+            if (order) {
+                const o = document.createElement('span');
+                o.className = 'ord';
+                o.textContent = String(order);
+                b.appendChild(o);
+            }
+            return b;
+        }
+
+        function renderTeamPickers() {
+            const og = document.getElementById('onlineTeamGrid');
+            if (og) {
+                og.innerHTML = '';
+                [0, 1, 2, 3].forEach(k => {
+                    const taken = setupSel.takenTeams.includes(k);
+                    const b = teamBtnEl(k, taken);
+                    b.classList.toggle('selected', setupSel.onlineTeam === k);
+                    b.onclick = () => { setupSel.onlineTeam = k; renderTeamPickers(); };
+                    og.appendChild(b);
+                });
+            }
+            const lg = document.getElementById('localTeamGrid');
+            if (lg) {
+                const together = setupSel.localOpp === 'together';
+                const cnt = Number(setupSel.localCount);
+                if (together) setupSel.localTeams = setupSel.localTeams.slice(0, cnt);
+                else setupSel.localTeams = setupSel.localTeams.slice(0, 1);
+                lg.innerHTML = '';
+                [0, 1, 2, 3].forEach(k => {
+                    const idx = setupSel.localTeams.indexOf(k);
+                    const b = teamBtnEl(k, false, together && idx >= 0 ? idx + 1 : 0);
+                    b.classList.toggle('selected', idx >= 0);
+                    b.onclick = () => {
+                        if (!together) { setupSel.localTeams = [k]; }
+                        else if (idx >= 0) { setupSel.localTeams.splice(idx, 1); }
+                        else if (setupSel.localTeams.length < cnt) { setupSel.localTeams.push(k); }
+                        renderTeamPickers();
+                    };
+                    lg.appendChild(b);
+                });
+                const lab = document.getElementById('localTeamLabel');
+                const hint = document.getElementById('localTeamHint');
+                if (lab) lab.textContent = together ? `참가할 팀 ${cnt}개를 골라주세요` : '내 팀을 골라주세요';
+                if (hint) hint.textContent = together
+                    ? `고른 순서(${setupSel.localTeams.length}/${cnt})대로 차례가 진행돼요.`
+                    : '상대 AI는 남은 팀 중에서 자동으로 정해져요.';
+            }
+        }
+
+        window.markTakenTeams = function (list) {
+            setupSel.takenTeams = Array.isArray(list) ? list.slice() : [];
+            if (setupSel.takenTeams.includes(setupSel.onlineTeam)) setupSel.onlineTeam = null;
+            renderTeamPickers();
+        };
+        renderTeamPickers();
+
+        function pickOpt(btn) {
+            const group = btn.dataset.group;
+            setupSel[group] = btn.dataset.value;
+            document.querySelectorAll(`[data-group="${group}"]`).forEach(b => b.classList.toggle('selected', b === btn));
+            if (group === 'localOpp') {
+                const wrap = document.getElementById('localCountWrap');
+                if (wrap) wrap.classList.toggle('hidden', btn.dataset.value !== 'together');
+            }
+            if (group === 'localOpp' || group === 'localCount') renderTeamPickers();
+        }
+
+        function setSetupTab(tab) {
+            ['local', 'online'].forEach(name => {
+                const panel = document.getElementById(`setupPanel_${name}`);
+                const tabBtn = document.getElementById(`setupTab_${name}`);
+                if (panel) panel.classList.toggle('hidden', name !== tab);
+                if (tabBtn) tabBtn.classList.toggle('active', name === tab);
+            });
+            if (tab === 'online') prefillNickname();
+            renderTeamPickers();
+            if (typeof setOnlineModalMessage === 'function') setOnlineModalMessage('');
+        }
+
+        function startLocalFromUI() {
+            if (setupSel.localOpp === 'ai') {
+                startNewGame('ai', { ruleset: setupSel.localRules, skins: setupSel.localTeams.slice(0, 1) });
+            } else {
+                const cnt = Number(setupSel.localCount);
+                if (setupSel.localTeams.length !== cnt) {
+                    const hint = document.getElementById('localTeamHint');
+                    if (hint) { hint.textContent = `팀을 ${cnt}개 골라주세요. (현재 ${setupSel.localTeams.length}개)`; hint.style.color = '#b8332a'; setTimeout(() => { hint.style.color = ''; renderTeamPickers(); }, 1800); }
+                    return;
+                }
+                startNewGame('pvp', { playerCount: cnt, ruleset: setupSel.localRules, skins: setupSel.localTeams.slice() });
+            }
+        }
+
+        function createOnlineRoomFromUI() {
+            if (window.createOnlineRoom) window.createOnlineRoom(Number(setupSel.onlineCount), setupSel.onlineRules);
+        }
+
+        /* ----- 설정 메뉴 (효과음 / 규칙 안내 / 새 게임) ----- */
+        function closeSettingsMenu() {
+            const menu = document.getElementById('settingsMenu');
+            if (menu) menu.classList.add('hidden');
+        }
+
+        function toggleSettingsMenu(ev) {
+            if (ev) ev.stopPropagation();
+            const menu = document.getElementById('settingsMenu');
+            if (menu) menu.classList.toggle('hidden');
+        }
+
+        function settingsOpenRules() {
+            closeSettingsMenu();
+            openRulesModal();
+        }
+
+        function settingsNewGame() {
+            closeSettingsMenu();
+            openModeModal();
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest || !e.target.closest('#settingsWrap')) closeSettingsMenu();
+        });
 
         function openModeModal() {
             document.getElementById('winModal').classList.add('hidden');
@@ -3307,11 +4380,13 @@
 
         window.onload = function () {
             state.playerCount = 2;
-            state.pieces = [0, 1, 2].map(teamId =>
+            applyRuleset(state.ruleset);
+            state.pieces = [0, 1, 2, 3].map(teamId =>
                 [0, 1, 2, 3].map(id => ({ id, team: teamId, status: 'waiting', pos: null, prevPos: null }))
             );
             state.turnStartPiecesSnapshot = clonePiecesSnapshot(state.pieces);
             renderAll();
+            if (window.tryResumeOnlineSession) window.tryResumeOnlineSession();
         };
     </script>
 </body>
