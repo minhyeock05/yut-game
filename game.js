@@ -99,7 +99,7 @@
                     ? `${escapeHtml(teamName)} 차례<br>기다리는 중...`
                     : (state.mode === 'ai' && state.currentTurn !== 0 ? escapeHtml(getTeamMeta(state.currentTurn).name) + '(AI)<br>생각 중...' : '진행 중...');
                 throwBtn.innerHTML = `<span class="pointer-events-none select-none">${waitingOpponentText}</span>`;
-                throwBtn.className = `${baseBtnLayout} text-white bg-stone-500/80 cursor-not-allowed`;
+                throwBtn.className = `${baseBtnLayout} text-[#8c735b] bg-[#efe4cc] border-2 border-dashed border-[#bfa47a] cursor-not-allowed`;
             } else if (state.throwsLeft > 0 && !state.isAnimating) {
                 throwBtn.disabled = false;
                 throwBtn.innerHTML = `<span class="pointer-events-none select-none">${escapeHtml(teamName)} 윷 던지기!</span>`;
@@ -272,3 +272,4 @@
             renderAll();
             if (window.tryResumeOnlineSession) window.tryResumeOnlineSession();
         };
+    

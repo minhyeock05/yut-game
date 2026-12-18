@@ -92,7 +92,7 @@
             return FALLBACK_PREV[pos] !== undefined ? FALLBACK_PREV[pos] : 0;
         }
 
-function renderBoard() {
+        function renderBoard() {
             const svg = document.getElementById('yutBoardSvg');
             const defs = svg.querySelector('defs');
             svg.innerHTML = '';
@@ -603,7 +603,7 @@ function renderBoard() {
             }
         }
 
-function renderBoardCorners() {
+        function renderBoardCorners() {
             const isHumanTurn = canLocalUserAct();
             for (let t = 0; t < 4; t++) {
                 const c = document.getElementById(`boardCornerTeam${t}`);
