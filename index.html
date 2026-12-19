@@ -69,7 +69,7 @@
 
                 <!-- 중앙 한지 윷놀이판 (0.9배 크기 적용) -->
                 <div class="relative w-[min(83vw,410px)] sm:w-[420px] aspect-square hanji-board-frame rounded-2xl p-2 sm:p-3 flex items-center justify-center shrink-0">
-                    <svg id="yutBoardSvg" viewBox="0 0 600 600" class="w-full h-full overflow-visible">
+                    <svg id="yutBoardSvg" viewBox="0 20 600 620" class="w-full h-full overflow-visible">
                         <defs>
                             <filter id="inkBrush" x="-10%" y="-10%" width="120%" height="120%">
                                 <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise"/>
@@ -284,6 +284,7 @@
                     <ul class="list-disc list-inside space-y-0.5">
                         <li><strong>도 (1칸):</strong> X 각인 앞면 3개 (일반 뒷면 1개) · 전통 윷놀이에서는 앞면 3개가 모두 도</li>
                         <li><span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> <strong>빽도 (-1칸):</strong> X 각인 앞면 3개 중 <strong>'빽도' 표시 윷</strong>만 뒷면일 때</li>
+                        <li><span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> <strong>업은 말의 빽도:</strong> 서로 다른 방향에서 와서 한 칸에 업혔다면, <strong>마지막으로 도착한 말이 온 경로</strong>를 따라 빽도로 되돌아갑니다. 빽도는 말이 바로 직전에 있던 자리로 돌아가며, 도 자리에서 빽도로 도착칸에 간 말이 또 빽도를 만나면 다시 도 자리로 돌아갑니다.</li>
                         <li><span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> <strong>꽝 (턴 초기화):</strong> X 각인 앞면 3개 중 <strong>'꽝' 표시 윷</strong>만 뒷면일 때 발동하며, 이번 턴의 모든 행동과 패가 초기화되고 상대 차례로 넘어갑니다.</li>
                         <li><span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> <strong>낙 (판 이탈 · 턴 초기화):</strong> 윷 던지기 버튼 위의 연한 노란색 게이지 바를 꾹 눌렀다 뗄 때, <strong>연한 초록색 안전 구간(60~84%) 안에 멈추면 낙이 0%</strong>로 절대 발생하지 않습니다. 안전 구간 밖에 멈추면 <strong>5% 확률로 윷가락 1개가 윷판 밖으로 굴러떨어지는 [낙]</strong>이 발생하며, 꽝과 동일하게 이번 턴의 모든 행동이 초기화되고 상대 차례로 넘어갑니다.</li>
                         <li><strong>개 (2칸):</strong> X 각인 앞면 2개 (뒷면 2개)</li>

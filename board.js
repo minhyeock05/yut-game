@@ -4,6 +4,8 @@
            - 우측(3시) 5번 분기점 -> 20 -> 21 -> 22(중앙) -> 23 -> 24 -> 15(9시)
            - 상단(12시) 10번 분기점 -> 25 -> 26 -> 22(중앙) -> 27 -> 28 -> 0(6시 도착)
            ========================================================================== */
+        let goalChoiceOpen = false;
+        let goalChoiceKey = null;
         const CX = 300;
         const CY = 300;
         const OUTER_R = 235;
@@ -494,7 +496,7 @@
                 const uniqueEntries = [];
                 const seenDestKeys = new Set();
                 activeMoveEntries.forEach(entry => {
-                    const dKey = entry.group.dest.status === 'goal' ? 'goal' : `board-${entry.group.dest.pos}`;
+                    const dKey = entry.group.dest.status === 'goal' ? `goal-${entry.move.id}` : `board-${entry.group.dest.pos}`;
                     if (!seenDestKeys.has(dKey)) {
                         seenDestKeys.add(dKey);
                         uniqueEntries.push(entry);
@@ -567,39 +569,62 @@
                         }
 
                         svg.appendChild(tg);
-                    } else if (group.dest.status === 'goal') {
-                        const homeNode = BOARD_NODES[0];
-                        const gg = createEl('g', { class: 'cursor-pointer' });
-                        gg.addEventListener('click', (e) => {
-                            e.stopPropagation();
-                            state.selectedMoveId = move.id;
-                            executeMoveGroup(group);
-                        });
-
-                        gg.appendChild(createEl('circle', {
-                            cx: homeNode.x, cy: homeNode.y, r: 28,
-                            fill: 'rgba(47, 93, 58, 0.28)',
-                            stroke: '#2f5d3a',
-                            'stroke-width': '3.5'
-                        }));
-
-                        gg.appendChild(createEl('rect', {
-                            x: homeNode.x - 44, y: homeNode.y - 54,
-                            width: 88, height: 24, rx: 12,
-                            fill: '#2f5d3a', stroke: '#ffd166', 'stroke-width': '2'
-                        }));
-                        const gtxt = createEl('text', {
-                            x: homeNode.x, y: homeNode.y - 38,
-                            'text-anchor': 'middle',
-                            fill: '#ffffff',
-                            'font-size': '12',
-                            'font-weight': 'bold'
-                        });
-                        gtxt.textContent = `★ ${move.name} 완주!`;
-                        gg.appendChild(gtxt);
-                        svg.appendChild(gg);
                     }
                 });
+
+                // 완주 버튼: 출발 글씨 아래에 두고, 완주할 수 있는 패가 둘 이상이면 어떤 패로 완주할지 물어봅니다.
+                const goalEntries = uniqueEntries.filter(e => e.group.dest.status === 'goal');
+                if (goalEntries.length > 0) {
+                    const homeNode = BOARD_NODES[0];
+                    const padX = homeNode.x, padY = homeNode.y + 77;
+                    const multi = goalEntries.length > 1;
+                    const choiceOpen = multi && goalChoiceOpen && goalChoiceKey === state.selectedPieceKey;
+                    const doGoal = (entry) => {
+                        goalChoiceOpen = false;
+                        state.selectedMoveId = entry.move.id;
+                        executeMoveGroup(entry.group);
+                    };
+                    const pad = createEl('g', { class: 'cursor-pointer' });
+                    pad.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        if (!multi) { doGoal(goalEntries[0]); return; }
+                        goalChoiceOpen = !choiceOpen;
+                        goalChoiceKey = state.selectedPieceKey;
+                        renderAll();
+                    });
+                    pad.appendChild(createEl('circle', {
+                        cx: padX, cy: padY, r: 22,
+                        fill: 'rgba(47, 93, 58, 0.28)',
+                        stroke: '#2f5d3a', 'stroke-width': '3.5'
+                    }));
+                    const pt = createEl('text', {
+                        x: padX, y: padY + 5, 'text-anchor': 'middle',
+                        fill: '#2f5d3a', 'font-size': '13', 'font-weight': 'bold'
+                    });
+                    pt.textContent = multi ? '완주?' : '완주';
+                    pad.appendChild(pt);
+                    svg.appendChild(pad);
+
+                    if (!multi || choiceOpen) {
+                        const slots = [[padX + 32], [padX - 32 - 92], [padX + 32 + 92 + 6]];
+                        goalEntries.forEach((entry, idx) => {
+                            const bx = (slots[idx] || slots[0])[0];
+                            const gg = createEl('g', { class: 'cursor-pointer' });
+                            gg.addEventListener('click', (e) => { e.stopPropagation(); doGoal(entry); });
+                            gg.appendChild(createEl('rect', {
+                                x: bx, y: padY - 11, width: 92, height: 22, rx: 11,
+                                fill: '#2f5d3a', stroke: '#ffd166', 'stroke-width': '2'
+                            }));
+                            const gt = createEl('text', {
+                                x: bx + 46, y: padY + 4, 'text-anchor': 'middle',
+                                fill: '#ffffff', 'font-size': '12', 'font-weight': 'bold'
+                            });
+                            gt.textContent = `★ ${entry.move.name} 완주!`;
+                            gg.appendChild(gt);
+                            svg.appendChild(gg);
+                        });
+                    }
+                }
             }
         }
 

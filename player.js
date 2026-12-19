@@ -164,7 +164,7 @@
 
             if (steps === -1) {
                 if (piece.pos === 1) {
-                    return { status: 'board', pos: 0, prevPos: 19, path: [1, 0] };
+                    return { status: 'board', pos: 0, prevPos: 1, path: [1, 0] };
                 }
                 if (piece.prevPos !== null && piece.prevPos !== undefined) {
                     return {
@@ -201,9 +201,10 @@
                 const came = prev;
                 prev = curr;
                 if (curr === 22) {
-                    // 중앙에서는 들어온 방향 그대로 직진: 오른쪽(5번 지름길)에서 왔으면 왼쪽(15번)으로,
-                    // 위쪽(10번 지름길)에서 왔으면 아래쪽(출발)으로 내려갑니다.
-                    curr = (came === 21 || came === 20) ? 23 : 27;
+                    // 중앙에 멈춰 있다가 출발하면 항상 아래쪽(27 -> 28 -> 도착)으로 내려갑니다.
+                    // 이동 도중 중앙을 지나갈 때만 들어온 방향대로 직진합니다
+                    // (오른쪽 지름길에서 왔으면 왼쪽 15번으로, 위쪽에서 왔으면 아래쪽으로).
+                    curr = (s > 0 && (came === 21 || came === 20)) ? 23 : 27;
                 } else if (s === 0 && NEXT_SHORTCUT_START[curr] !== undefined) {
                     curr = NEXT_SHORTCUT_START[curr];
                 } else {

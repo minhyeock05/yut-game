@@ -690,6 +690,7 @@ function rollYutSticks(options = {}) {
             const countLabel = count > 1 ? `업힌 말 ${count}개` : '말';
 
             state.isAnimating = true;
+            goalChoiceOpen = false;
             state.selectedMoveId = null;
             state.selectedPieceKey = null;
 
@@ -806,6 +807,8 @@ function rollYutSticks(options = {}) {
                             p.pos = targetPos;
                             p.prevPos = targetPrevPos;
                         });
+                        // 서로 다른 방향에서 와서 업었다면 마지막으로 도착한 말의 경로를 따릅니다.
+                        friendlyAtTarget.forEach(p => { p.prevPos = targetPrevPos; });
 
                         state.isAnimating = false;
 
