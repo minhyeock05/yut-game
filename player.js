@@ -2,10 +2,10 @@
            3. 게임 상태 관리 & 진영(홍팀 · 청팀 · 녹팀) 메타데이터
            ========================================================================== */
         const TEAM_META = [
-            { id: 0, name: '병뚜껑팀', short: '병', hex: '#c83e37', light: '#e9766f', dark: '#7f1f1a', bgClass: 'bg-[#c83e37]', hoverClass: 'hover:bg-[#b0322b]', borderClass: 'border-[#8c231e]', textClass: 'text-[#b8332a]', activeCardClass: 'bg-[#fff0ef] border-[#c83e37] ring-4 ring-[#c83e37]/25 shadow-lg scale-[1.03]' },
-            { id: 1, name: '동전팀', short: '동', hex: '#d4a02a', light: '#f3d57a', dark: '#7a5410', bgClass: 'bg-[#b7791f]', hoverClass: 'hover:bg-[#9a6412]', borderClass: 'border-[#7c5210]', textClass: 'text-[#9a6412]', activeCardClass: 'bg-[#fff8e6] border-[#b7791f] ring-4 ring-[#b7791f]/25 shadow-lg scale-[1.03]' },
-            { id: 2, name: '칩팀', short: '칩', hex: '#235789', light: '#5b8fc4', dark: '#12304f', bgClass: 'bg-[#235789]', hoverClass: 'hover:bg-[#1b456e]', borderClass: 'border-[#143454]', textClass: 'text-[#235789]', activeCardClass: 'bg-[#ebf4fd] border-[#235789] ring-4 ring-[#235789]/25 shadow-lg scale-[1.03]' },
-            { id: 3, name: '조약돌팀', short: '돌', hex: '#8a857c', light: '#c4bfb5', dark: '#4a463f', bgClass: 'bg-[#75706a]', hoverClass: 'hover:bg-[#5e5a55]', borderClass: 'border-[#46423e]', textClass: 'text-[#5e5a55]', activeCardClass: 'bg-[#f1efec] border-[#75706a] ring-4 ring-[#75706a]/25 shadow-lg scale-[1.03]' }
+            { id: 0, name: '병뚜껑', short: '병', hex: '#c83e37', light: '#e9766f', dark: '#7f1f1a', bgClass: 'bg-[#c83e37]', hoverClass: 'hover:bg-[#b0322b]', borderClass: 'border-[#8c231e]', textClass: 'text-[#b8332a]', activeCardClass: 'bg-[#fff0ef] border-[#c83e37] ring-4 ring-[#c83e37]/25 shadow-lg scale-[1.03]' },
+            { id: 1, name: '동전', short: '동', hex: '#d4a02a', light: '#f3d57a', dark: '#7a5410', bgClass: 'bg-[#b7791f]', hoverClass: 'hover:bg-[#9a6412]', borderClass: 'border-[#7c5210]', textClass: 'text-[#9a6412]', activeCardClass: 'bg-[#fff8e6] border-[#b7791f] ring-4 ring-[#b7791f]/25 shadow-lg scale-[1.03]' },
+            { id: 2, name: '칩', short: '칩', hex: '#235789', light: '#5b8fc4', dark: '#12304f', bgClass: 'bg-[#235789]', hoverClass: 'hover:bg-[#1b456e]', borderClass: 'border-[#143454]', textClass: 'text-[#235789]', activeCardClass: 'bg-[#ebf4fd] border-[#235789] ring-4 ring-[#235789]/25 shadow-lg scale-[1.03]' },
+            { id: 3, name: '조약돌', short: '돌', hex: '#8a857c', light: '#c4bfb5', dark: '#4a463f', bgClass: 'bg-[#75706a]', hoverClass: 'hover:bg-[#5e5a55]', borderClass: 'border-[#46423e]', textClass: 'text-[#5e5a55]', activeCardClass: 'bg-[#f1efec] border-[#75706a] ring-4 ring-[#75706a]/25 shadow-lg scale-[1.03]' }
         ];
 
         function escapeHtml(v) {
@@ -124,6 +124,8 @@
             timerDeadline: null,    // 제한 시간 종료 시각 (null: 타이머 없음)
             autoPlaying: false,     // 시간 초과로 자동 진행 중
             gameOver: false,
+            finished: [],
+            winPending: false,
             lastSticks: [true, false, false, false],
             pieces: [[], [], [], []],
             ruleset: 'variant',
@@ -147,7 +149,7 @@
         }
 
         function canLocalUserAct() {
-            if (state.isAnimating || state.gameOver || state.autoPlaying || state.lobbyOpen || state.paused) return false;
+            if (state.isAnimating || state.gameOver || state.winPending || state.autoPlaying || state.lobbyOpen || state.paused) return false;
             if (typeof strategyActive === 'function' && strategyActive()) return false;
             if (state.mode === 'ai') return state.currentTurn === 0;
             if (state.mode === 'online') return state.currentTurn === state.myTeam;
@@ -331,7 +333,7 @@
 
         function startGaugeCharge(e) {
             if (e && e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
-            if (state.isAnimating || state.gameOver || state.throwsLeft <= 0) return;
+            if (state.isAnimating || state.gameOver || state.winPending || state.throwsLeft <= 0) return;
             if (!canLocalUserAct()) return;
             if (gaugeState.charging) return;
 

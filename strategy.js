@@ -124,7 +124,7 @@ function strategyTick() {
     if (!isStrategyMode()) return;
     updateStrategyCountdown();
     if (!strategyIsAuthority()) return;
-    if (state.gameOver || state.lobbyOpen) return;
+    if (state.gameOver || state.winPending || state.lobbyOpen) return;
     if (document.getElementById('modeModal') && !document.getElementById('modeModal').classList.contains('hidden')) return;
     if (state.paused) {
         if (strategyActive()) state.strategy.deadline += dt; // 일시정지 중에는 시간도 멈춤

@@ -347,7 +347,7 @@
 
             const isHumanTurn = canLocalUserAct();
             const allMoveOptions = [];
-            if (!state.isAnimating && !state.gameOver && (isHumanTurn || state.selectedPieceKey)) {
+            if (!state.isAnimating && !state.gameOver && !state.winPending && (isHumanTurn || state.selectedPieceKey)) {
                 state.pendingMoves.forEach(m => {
                     const groups = getMovableGroups(state.currentTurn, m.steps);
                     if (groups.length > 0) {
@@ -780,6 +780,8 @@
             state.remoteAnimating = false;
             state.autoPlaying = false;
             state.gameOver = false;
+            state.finished = [];
+            state.winPending = false;
             if (typeof strategyReset === 'function') strategyReset();
             state.lastSticks = [true, false, false, false];
             updateGaugeVisual(0);
@@ -805,16 +807,62 @@
             renderAll();
         }
 
-        function showWinModal(winnerTeam) {
-            const tMeta = getTeamMeta(winnerTeam);
-            const name = winnerTeam === 1 && state.mode === 'ai' ? `${tMeta.name} (AI)` : tMeta.name;
-            document.getElementById('winTitle').textContent = `🎉 ${name} 승리!`;
-            document.getElementById('winSubtitle').textContent = `${piecesPerTeam()}개의 말이 모두 무사히 완주했습니다.`;
-            document.getElementById('winTitle').className = `text-2xl font-black font-traditional mb-1 ${tMeta.textClass}`;
+        function teamLabelForRank(t) {
+            const m = getTeamMeta(t);
+            // 온라인에서는 닉네임, 그 외에는 '팀'을 뺀 이름(병뚜껑, 동전, 칩, 조약돌)으로 보여줍니다.
+            const base = state.mode === 'online' ? m.name : String(m.name).replace(/팀$/, '');
+            return (t === 1 && state.mode === 'ai') ? `${base} (AI)` : base;
+        }
+
+        // 우승 / 중간 순위 창. 3~4인 경기에서는 1등이 나와도 남은 플레이어끼리 끝까지 이어서 할 수 있습니다.
+        function showWinModal() {
+            const fin = Array.isArray(state.finished) ? state.finished : [];
+            if (fin.length === 0) return;
+            const first = fin[0];
+            const last = fin[fin.length - 1];
+            const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+            const tMeta = getTeamMeta(first);
+            const titleEl = document.getElementById('winTitle');
+            if (fin.length === 1 || state.gameOver) {
+                titleEl.textContent = `🎉 ${teamLabelForRank(first)} 우승!`;
+                titleEl.className = `text-2xl font-black font-traditional mb-1 ${tMeta.textClass}`;
+            } else {
+                const lm = getTeamMeta(last);
+                titleEl.textContent = `${medals[fin.length - 1] || ''} ${teamLabelForRank(last)} ${fin.length}등 도착!`;
+                titleEl.className = `text-2xl font-black font-traditional mb-1 ${lm.textClass}`;
+            }
+            const remaining = state.playerCount - fin.length;
+            document.getElementById('winSubtitle').textContent = state.gameOver
+                ? '경기가 모두 끝났어요. 최종 순위입니다.'
+                : `아직 ${remaining}명이 경기 중이에요. 이어서 하면 나머지 순위를 가릴 수 있어요.`;
+            const rankEl = document.getElementById('winRanking');
+            if (rankEl) {
+                let html = fin.map((t, idx) => {
+                    const m = getTeamMeta(t);
+                    return `<div class="flex items-center gap-2 py-1.5 px-3 rounded-lg bg-[#fff] border border-[#e2d3b3] text-sm font-bold"><span class="text-lg">${medals[idx] || ''}</span><span class="${m.textClass}">${escapeHtml(teamLabelForRank(t))}</span><span class="ml-auto text-[11px] text-[#8c735b]">${idx + 1}등</span></div>`;
+                }).join('');
+                for (let t = 0; t < state.playerCount; t++) {
+                    if (fin.includes(t)) continue;
+                    const m = getTeamMeta(t);
+                    html += `<div class="flex items-center gap-2 py-1.5 px-3 rounded-lg bg-[#f3ead8] border border-dashed border-[#bfa47a] text-sm font-bold text-[#6b533e]"><span class="text-lg">🎲</span><span class="${m.textClass}">${escapeHtml(teamLabelForRank(t))}</span><span class="ml-auto text-[11px]">경기 중</span></div>`;
+                }
+                rankEl.innerHTML = html;
+                rankEl.classList.toggle('hidden', state.playerCount <= 2 && !state.gameOver);
+            }
             rematchState.votes = [];
             updateRematchUI();
             document.getElementById('winModal').classList.remove('hidden');
             playCaptureSound();
+        }
+
+        // 남은 플레이어끼리 이어서 경기하기
+        function continueAfterFinish() {
+            if (!state.winPending || state.gameOver) return;
+            state.winPending = false;
+            document.getElementById('winModal').classList.add('hidden');
+            state.pendingMoves = [];
+            state.throwsLeft = 0;
+            switchTurn();
         }
 
         /* ----- 재대결 ----- */
@@ -825,6 +873,14 @@
             const info = document.getElementById('rematchInfo');
             const leaveBtn = document.getElementById('winLeaveBtn');
             if (!btn) return;
+            const contBtn = document.getElementById('winContinueBtn');
+            if (contBtn) contBtn.classList.toggle('hidden', !state.winPending);
+            btn.classList.toggle('hidden', Boolean(state.winPending));
+            if (state.winPending) {
+                if (info) info.classList.add('hidden');
+                if (leaveBtn) leaveBtn.textContent = state.mode === 'online' ? '방 나가고 새로 시작하기' : '설정 바꿔서 새로 하기';
+                return;
+            }
             if (state.mode === 'online') {
                 const total = state.playerCount;
                 const voted = rematchState.votes.length;

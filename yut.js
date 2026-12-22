@@ -28,9 +28,28 @@ function rollYutSticks(options = {}) {
             return { sticks, code: 'DO', name: '도', steps: 1, bonus: false };
         }
 
+        // 한 팀이 모든 말을 완주했을 때: 남은 팀이 둘 이상이면 이어서 진행, 한 팀만 남으면 경기 종료
+        function handleTeamFinished(team) {
+            if (!Array.isArray(state.finished)) state.finished = [];
+            if (!state.finished.includes(team)) state.finished.push(team);
+            if (state.playerCount - state.finished.length <= 1) {
+                for (let t = 0; t < state.playerCount; t++) {
+                    if (!state.finished.includes(t)) state.finished.push(t);
+                }
+                state.gameOver = true;
+                state.winPending = false;
+            } else {
+                state.winPending = true;
+            }
+        }
+
         function switchTurn() {
             state.autoPlaying = false;
-            state.currentTurn = (state.currentTurn + 1) % state.playerCount;
+            let nextTurn = (state.currentTurn + 1) % state.playerCount;
+            for (let guard = 0; guard < state.playerCount && Array.isArray(state.finished) && state.finished.includes(nextTurn); guard++) {
+                nextTurn = (nextTurn + 1) % state.playerCount; // 이미 완주한 팀은 건너뜀
+            }
+            state.currentTurn = nextTurn;
             resetTurnTimer();
             state.throwsLeft = 1;
             state.pendingMoves = [];
@@ -838,7 +857,7 @@ function rollYutSticks(options = {}) {
 
                         const goalCount = state.pieces[team].filter(p => p.status === 'goal').length;
                         if (goalCount >= state.pieces[team].length) {
-                            state.gameOver = true;
+                            handleTeamFinished(team);
                             renderAll();
                             if (state.mode === 'online' && window.syncOnlineRoomState) {
                                 window.syncOnlineRoomState({ type: 'MOVE', byTeam: team, knockout: knockoutInfo });
@@ -846,7 +865,7 @@ function rollYutSticks(options = {}) {
                             if (knockoutInfo) {
                                 animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
                             }
-                            showWinModal(team);
+                            showWinModal();
                             return;
                         }
 
@@ -924,12 +943,12 @@ function rollYutSticks(options = {}) {
             const goalCount = state.pieces[team].filter(p => p.status === 'goal').length;
 
             if (goalCount >= state.pieces[team].length) {
-                state.gameOver = true;
+                handleTeamFinished(team);
                 renderAll();
                 if (state.mode === 'online' && window.syncOnlineRoomState) {
                     window.syncOnlineRoomState({ type: 'MOVE', byTeam: team });
                 }
-                showWinModal(team);
+                showWinModal();
                 return;
             }
 
@@ -989,7 +1008,7 @@ function rollYutSticks(options = {}) {
         }
 
         function timerIsRunning() {
-            if (state.gameOver || state.autoPlaying || state.paused) return false;
+            if (state.gameOver || state.winPending || state.autoPlaying || state.paused) return false;
             if (typeof strategyActive === 'function' && strategyActive()) return false;
             if (state.timerDeadline === null || state.timerDeadline === undefined) return false;
             if (state.mode === 'ai' && state.currentTurn !== 0) return false;
@@ -1143,7 +1162,7 @@ function rollYutSticks(options = {}) {
            7. AI 전략 엔진 (청팀)
            ========================================================================== */
         function runAiStep() {
-            if (state.gameOver || state.currentTurn !== 1 || state.isAnimating) return;
+            if (state.gameOver || state.winPending || state.currentTurn !== 1 || state.isAnimating) return;
             if (deferIfPaused(runAiStep)) return;
 
             if (state.throwsLeft > 0) {

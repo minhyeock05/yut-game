@@ -118,6 +118,8 @@
                 throwsLeft: state.throwsLeft,
                 pendingMoves: JSON.stringify(state.pendingMoves),
                 gameOver: state.gameOver,
+                finished: JSON.stringify(state.finished || []),
+                winPending: Boolean(state.winPending),
                 pieces: JSON.stringify(state.pieces),
                 turnStartPiecesSnapshot: JSON.stringify(state.turnStartPiecesSnapshot),
                 lastAction: state.lastAction ? JSON.stringify(state.lastAction) : null,
@@ -227,6 +229,7 @@
             }
 
             const prevGameOver = state.gameOver;
+            const prevWinPending = Boolean(state.winPending);
             if (data.playerCount) state.playerCount = data.playerCount;
             state.currentTurn = data.currentTurn ?? 0;
             state.throwsLeft = data.throwsLeft ?? 1;
@@ -236,6 +239,8 @@
                 : Date.now() + data.timerRemainingMs;
             state.pendingMoves = data.pendingMoves ? JSON.parse(data.pendingMoves) : [];
             state.gameOver = Boolean(data.gameOver);
+            try { state.finished = data.finished ? JSON.parse(data.finished) : []; } catch (e) { state.finished = []; }
+            state.winPending = Boolean(data.winPending);
             if (state.rules && state.rules.strategy && !(state.mode === 'online' && state.myTeam === 0 && !forceApply)) {
                 state.strategy = data.strategy ? {
                     active: Boolean(data.strategy.active),
@@ -278,15 +283,10 @@
                 addLog('재대결이 시작되었습니다.');
             }
 
-            if (!prevGameOver && state.gameOver) {
-                let winner = 0;
-                for (let t = 0; t < state.playerCount; t++) {
-                    if (state.pieces[t] && state.pieces[t].filter(p => p.status === 'goal').length >= state.pieces[t].length) {
-                        winner = t;
-                        break;
-                    }
-                }
-                showWinModal(winner);
+            if (state.finished.length > 0 && ((state.winPending && !prevWinPending) || (state.gameOver && !prevGameOver))) {
+                showWinModal();
+            } else if (prevWinPending && !state.winPending && !state.gameOver) {
+                document.getElementById('winModal').classList.add('hidden');
             }
         }
 
@@ -784,6 +784,8 @@
                     state.remoteAnimating = false;
                     state.autoPlaying = false;
                     state.gameOver = false;
+                    state.finished = [];
+                    state.winPending = false;
                     strategyReset();
                     state.paused = false;
                     state.pausedBy = null;
