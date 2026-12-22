@@ -59,6 +59,9 @@ function rollYutSticks(options = {}) {
 
             const nextTeamName = getTeamMeta(state.currentTurn).name;
             addLog(`--- ${nextTeamName} 차례입니다 ---`);
+            if ((state.timeoutStrikes || [])[state.currentTurn]) {
+                addLog(`⚠️ ${nextTeamName}은(는) 지난 차례에 시간을 넘겨서 이번에는 ${Math.round(STRIKE_LIMIT_MS / 1000)}초만 기다립니다.`);
+            }
             renderAll();
 
             if (state.mode === 'online' && window.syncOnlineRoomState) {
@@ -71,6 +74,7 @@ function rollYutSticks(options = {}) {
         }
 
         function performThrow(options = {}) {
+            if (!state.autoPlaying && !options.forcedOutcome) clearTimeoutStrike(state.currentTurn);
             state.isAnimating = true;
             state.throwsLeft -= 1;
             playWoodSound();
@@ -698,6 +702,7 @@ function rollYutSticks(options = {}) {
 
         function executeMoveGroup(group) {
             if (state.isAnimating || state.gameOver) return;
+            if (!state.autoPlaying) clearTimeoutStrike(state.currentTurn);
             const moveIdx = state.pendingMoves.findIndex(m => m.id === state.selectedMoveId);
             if (moveIdx === -1) return;
 
@@ -991,14 +996,29 @@ function rollYutSticks(options = {}) {
         const TURN_WARN_MS = 10000;
         let lastTimerSecond = null;
 
+        // 지난 차례에 시간초과로 자동 진행된 팀은 다음 차례에 5초만 기다립니다. (직접 행동하면 다시 45초)
+        const STRIKE_LIMIT_MS = 5000;
+
+        function currentTurnLimitMs() {
+            const strikes = state.timeoutStrikes || [];
+            return strikes[state.currentTurn] ? STRIKE_LIMIT_MS : TURN_LIMIT_MS;
+        }
+
+        function clearTimeoutStrike(team) {
+            if (!Array.isArray(state.timeoutStrikes)) state.timeoutStrikes = [false, false, false, false];
+            state.timeoutStrikes[team] = false;
+        }
+
         function resetTurnTimer() {
+            const limit = currentTurnLimitMs();
+            state.timerLimitMs = limit;
             if (state.paused) {
                 // 일시정지 중에 차례가 바뀌면 새 차례의 전체 시간으로 재개
-                state.pausedRemainingMs = TURN_LIMIT_MS;
+                state.pausedRemainingMs = limit;
                 state.timerDeadline = null;
                 return;
             }
-            state.timerDeadline = Date.now() + TURN_LIMIT_MS;
+            state.timerDeadline = Date.now() + limit;
         }
 
         function isTimerOwner() {
@@ -1099,7 +1119,9 @@ function rollYutSticks(options = {}) {
                 }
                 updateGaugeVisual(0);
             }
-            addLog(`⏰ ${getTeamMeta(team).name}이(가) 제한 시간(${Math.round(TURN_LIMIT_MS / 1000)}초)을 넘겨 자동으로 진행합니다.`);
+            addLog(`⏰ ${getTeamMeta(team).name}이(가) 제한 시간(${Math.round((state.timerLimitMs || TURN_LIMIT_MS) / 1000)}초)을 넘겨 자동으로 진행합니다.`);
+            if (!Array.isArray(state.timeoutStrikes)) state.timeoutStrikes = [false, false, false, false];
+            state.timeoutStrikes[team] = true;
             playFailSound();
             const needsAutoThrow = state.pendingMoves.length === 0 && state.throwsLeft > 0;
             state.autoPlaying = true;

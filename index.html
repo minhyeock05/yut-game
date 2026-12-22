@@ -145,12 +145,15 @@
             <p id="chatEmptyHint" class="text-center text-[11px] text-[#8c735b] py-6">아직 메시지가 없어요.<br>인사를 건네 보세요! 👋</p>
         </div>
         <div class="flex items-center justify-between gap-1 px-2 pt-1.5 bg-[#f3e6ce] border-t border-[#d6c19c]">
-            <button onclick="sendChatQuick('👏')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-base cursor-pointer">👏</button>
             <button onclick="sendChatQuick('😂')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-base cursor-pointer">😂</button>
+            <button onclick="sendChatQuick('😡')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-base cursor-pointer">😡</button>
             <button onclick="sendChatQuick('😭')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-base cursor-pointer">😭</button>
-            <button onclick="sendChatQuick('🔥')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-base cursor-pointer">🔥</button>
             <button onclick="sendChatQuick('👍')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-base cursor-pointer">👍</button>
-            <button onclick="sendChatQuick('한 번 더!')" class="flex-[2] py-1 rounded-lg hover:bg-[#e6d5b8] text-[11px] font-bold text-[#6b533e] cursor-pointer">한 번 더!</button>
+            <button onclick="sendChatQuick('도')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-[13px] font-bold text-[#6b533e] cursor-pointer">도</button>
+            <button onclick="sendChatQuick('개')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-[13px] font-bold text-[#6b533e] cursor-pointer">개</button>
+            <button onclick="sendChatQuick('걸')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-[13px] font-bold text-[#6b533e] cursor-pointer">걸</button>
+            <button onclick="sendChatQuick('윷')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-[13px] font-bold text-[#6b533e] cursor-pointer">윷</button>
+            <button onclick="sendChatQuick('모')" class="flex-1 py-1 rounded-lg hover:bg-[#e6d5b8] text-[13px] font-bold text-[#6b533e] cursor-pointer">모</button>
         </div>
         <form id="chatForm" class="flex items-center gap-1.5 px-2 py-2 bg-[#f3e6ce]" onsubmit="return submitChat(event)">
             <input id="chatInput" type="text" maxlength="100" autocomplete="off" placeholder="메시지 입력 (최대 100자)"

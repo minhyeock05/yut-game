@@ -125,6 +125,8 @@
             autoPlaying: false,     // 시간 초과로 자동 진행 중
             gameOver: false,
             finished: [],
+            timeoutStrikes: [false, false, false, false],
+            timerLimitMs: 45000,
             winPending: false,
             lastSticks: [true, false, false, false],
             pieces: [[], [], [], []],

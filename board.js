@@ -782,6 +782,7 @@
             state.gameOver = false;
             state.finished = [];
             state.winPending = false;
+            state.timeoutStrikes = [false, false, false, false];
             if (typeof strategyReset === 'function') strategyReset();
             state.lastSticks = [true, false, false, false];
             updateGaugeVisual(0);

@@ -120,6 +120,8 @@
                 gameOver: state.gameOver,
                 finished: JSON.stringify(state.finished || []),
                 winPending: Boolean(state.winPending),
+                timeoutStrikes: JSON.stringify(state.timeoutStrikes || [false, false, false, false]),
+                timerLimitMs: state.timerLimitMs || 45000,
                 pieces: JSON.stringify(state.pieces),
                 turnStartPiecesSnapshot: JSON.stringify(state.turnStartPiecesSnapshot),
                 lastAction: state.lastAction ? JSON.stringify(state.lastAction) : null,
@@ -241,6 +243,8 @@
             state.gameOver = Boolean(data.gameOver);
             try { state.finished = data.finished ? JSON.parse(data.finished) : []; } catch (e) { state.finished = []; }
             state.winPending = Boolean(data.winPending);
+            try { state.timeoutStrikes = data.timeoutStrikes ? JSON.parse(data.timeoutStrikes) : [false, false, false, false]; } catch (e) { state.timeoutStrikes = [false, false, false, false]; }
+            state.timerLimitMs = data.timerLimitMs || 45000;
             if (state.rules && state.rules.strategy && !(state.mode === 'online' && state.myTeam === 0 && !forceApply)) {
                 state.strategy = data.strategy ? {
                     active: Boolean(data.strategy.active),
@@ -786,6 +790,7 @@
                     state.gameOver = false;
                     state.finished = [];
                     state.winPending = false;
+                    state.timeoutStrikes = [false, false, false, false];
                     strategyReset();
                     state.paused = false;
                     state.pausedBy = null;
