@@ -56,9 +56,9 @@ function rollYutSticks(options = {}) {
             state.throwsLeft -= 1;
             playWoodSound();
 
-            const outcome = rollYutSticks(options);
+            const outcome = options.forcedOutcome || rollYutSticks(options);
             state.lastSticks = outcome.sticks;
-            triggerBoardYutThrowAnimation(outcome.sticks, outcome);
+            triggerBoardYutThrowAnimation(outcome.sticks, outcome, state.currentTurn);
 
             renderControls();
 
@@ -151,7 +151,7 @@ function rollYutSticks(options = {}) {
 
         let boardYutHideTimer = null;
 
-        function triggerBoardYutThrowAnimation(sticks, outcome) {
+        function triggerBoardYutThrowAnimation(sticks, outcome, throwerTeam) {
             const overlay = document.getElementById('boardYutOverlay');
             if (!overlay) return;
 
@@ -253,6 +253,7 @@ function rollYutSticks(options = {}) {
 
                 resultBadge.innerHTML = `
                     <span class="text-3xl sm:text-4xl font-black font-traditional leading-none">${outcome.name}</span>
+                    ${outcome.picks ? `<span class="text-[11px] font-bold mt-1 opacity-80 whitespace-nowrap">${escapeHtml(getTeamMeta(0).name)} ${outcome.picks[0]} + ${escapeHtml(getTeamMeta(1).name)} ${outcome.picks[1]} = 앞면 ${outcome.picks[0] + outcome.picks[1]}개</span>` : ''}
                 `;
                 overlay.appendChild(resultBadge);
 
@@ -836,7 +837,7 @@ function rollYutSticks(options = {}) {
                         }
 
                         const goalCount = state.pieces[team].filter(p => p.status === 'goal').length;
-                        if (goalCount === 4) {
+                        if (goalCount >= state.pieces[team].length) {
                             state.gameOver = true;
                             renderAll();
                             if (state.mode === 'online' && window.syncOnlineRoomState) {
@@ -922,7 +923,7 @@ function rollYutSticks(options = {}) {
             const teamName = getTeamMeta(team).name;
             const goalCount = state.pieces[team].filter(p => p.status === 'goal').length;
 
-            if (goalCount === 4) {
+            if (goalCount >= state.pieces[team].length) {
                 state.gameOver = true;
                 renderAll();
                 if (state.mode === 'online' && window.syncOnlineRoomState) {
@@ -989,6 +990,7 @@ function rollYutSticks(options = {}) {
 
         function timerIsRunning() {
             if (state.gameOver || state.autoPlaying || state.paused) return false;
+            if (typeof strategyActive === 'function' && strategyActive()) return false;
             if (state.timerDeadline === null || state.timerDeadline === undefined) return false;
             if (state.mode === 'ai' && state.currentTurn !== 0) return false;
             return true;
@@ -1145,6 +1147,7 @@ function rollYutSticks(options = {}) {
             if (deferIfPaused(runAiStep)) return;
 
             if (state.throwsLeft > 0) {
+                if (state.rules && state.rules.strategy) return; // 전략 윷놀이: 윷은 선택 라운드로 정해집니다.
                 performThrow();
                 return;
             }

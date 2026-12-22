@@ -59,7 +59,10 @@
         /* 윷놀이 종류: 전통 / 색다른 윷놀이 (특수 칸 · 빽도 · 꽝 · 낙 · 파워 게이지) */
         const RULESETS = {
             original: { key: 'original', name: '전통 윷놀이', special: false, backdo: false, fail: false, gauge: false },
-            variant: { key: 'variant', name: '색다른 윷놀이', special: true, backdo: true, fail: true, gauge: true }
+            variant: { key: 'variant', name: '색다른 윷놀이', special: true, backdo: true, fail: true, gauge: true },
+            // 전략 윷놀이: 두 사람이 윷가락 2개씩 나눠 골라 합쳐서 결과를 냅니다. (빽도·꽝·낙 없음, 도는 빽도로도 사용 가능)
+            strategy_original: { key: 'strategy_original', name: '전략 윷놀이 · 전통 맵', special: false, backdo: false, fail: false, gauge: false, strategy: true, map: 'original' },
+            strategy_variant: { key: 'strategy_variant', name: '전략 윷놀이 · 색다른 맵', special: true, backdo: false, fail: false, gauge: false, strategy: true, map: 'variant' }
         };
         const CHURAK_FULL = { 8: 6, 27: 2 };
         // 규칙에 따라 applyRuleset() 이 바꿉니다. (전통: 특수 칸 없음)
@@ -78,9 +81,16 @@
             const track = document.getElementById('yutGaugeTrack');
             const note = document.getElementById('gaugeOriginalNote');
             if (track) track.classList.toggle('hidden', !rules.gauge);
-            if (note) note.classList.toggle('hidden', rules.gauge);
+            if (note) {
+                note.classList.toggle('hidden', rules.gauge);
+                note.textContent = rules.strategy ? '전략 윷놀이 · 윷가락 2개씩 나눠 골라요' : '전통 규칙 · 버튼을 눌러 바로 던져요';
+            }
             const badge = document.getElementById('rulesetBadge');
-            if (badge) badge.textContent = rules.key === 'original' ? '📜 전통 윷놀이' : '✨ 색다른 윷놀이';
+            if (badge) {
+                badge.textContent = rules.strategy
+                    ? (rules.map === 'original' ? '🧠 전략 윷놀이 · 전통 맵' : '🧠 전략 윷놀이 · 색다른 맵')
+                    : (rules.key === 'original' ? '📜 전통 윷놀이' : '✨ 색다른 윷놀이');
+            }
         }
 
         const FALLBACK_PREV = {
@@ -349,13 +359,12 @@
             let activeMoveEntries = [];
             if (state.selectedPieceKey) {
                 allMoveOptions.forEach(({ move, groups }) => {
-                    const found = groups.find(g => {
+                    groups.filter(g => {
                         const key = g.type === 'waiting' ? 'waiting' : `board-${g.rep.pos}`;
                         return key === state.selectedPieceKey;
-                    });
-                    if (found) {
+                    }).forEach(found => {
                         activeMoveEntries.push({ move, group: found });
-                    }
+                    });
                 });
             }
 
@@ -504,6 +513,7 @@
                 });
 
                 uniqueEntries.forEach(({ move, group }) => {
+                    const mName = (group.isBack && move.code === 'DO') ? '도(빽도)' : move.name;
                     if (group.dest.status === 'board') {
                         const targetNode = BOARD_NODES[group.dest.pos];
                         const hasFriendlyPieceAtTarget = state.pieces[state.currentTurn].some(
@@ -529,14 +539,14 @@
                         const isHellDest = group.dest.pos === HELL_NODE;
 
                         const actionLabel = isHeavenDest
-                            ? `★ ${move.name} · 천국 완주!`
+                            ? `★ ${mName} · 천국 완주!`
                             : (isHellDest
-                                ? `💀 ${move.name} · 지옥`
+                                ? `💀 ${mName} · 지옥`
                                 : (isChurakDest
-                                    ? `${move.name} · 추락`
+                                    ? `${mName} · 추락`
                                     : (hasFriendlyPieceAtTarget
-                                        ? `${move.name} · 업기`
-                                        : (group.type === 'waiting' ? `${move.name} · 출발` : `${move.name} · 이동`))));
+                                        ? `${mName} · 업기`
+                                        : (group.type === 'waiting' ? `${mName} · 출발` : `${mName} · 이동`))));
                         const badgeWidth = Math.max(54, actionLabel.length * 10 + 14);
 
                         tg.appendChild(createEl('rect', {
@@ -770,12 +780,11 @@
             state.remoteAnimating = false;
             state.autoPlaying = false;
             state.gameOver = false;
+            if (typeof strategyReset === 'function') strategyReset();
             state.lastSticks = [true, false, false, false];
             updateGaugeVisual(0);
 
-            state.pieces = [0, 1, 2, 3].map(teamId =>
-                [0, 1, 2, 3].map(id => ({ id, team: teamId, status: 'waiting', pos: null, prevPos: null }))
-            );
+            state.pieces = createInitialPieces();
             state.turnStartPiecesSnapshot = clonePiecesSnapshot(state.pieces);
 
             if (!options.skipModalClose) {
@@ -800,16 +809,57 @@
             const tMeta = getTeamMeta(winnerTeam);
             const name = winnerTeam === 1 && state.mode === 'ai' ? `${tMeta.name} (AI)` : tMeta.name;
             document.getElementById('winTitle').textContent = `🎉 ${name} 승리!`;
-            document.getElementById('winSubtitle').textContent = '4개의 말이 모두 무사히 완주했습니다.';
+            document.getElementById('winSubtitle').textContent = `${piecesPerTeam()}개의 말이 모두 무사히 완주했습니다.`;
             document.getElementById('winTitle').className = `text-2xl font-black font-traditional mb-1 ${tMeta.textClass}`;
+            rematchState.votes = [];
+            updateRematchUI();
             document.getElementById('winModal').classList.remove('hidden');
             playCaptureSound();
+        }
+
+        /* ----- 재대결 ----- */
+        const rematchState = { votes: [] };
+
+        function updateRematchUI() {
+            const btn = document.getElementById('rematchBtn');
+            const info = document.getElementById('rematchInfo');
+            const leaveBtn = document.getElementById('winLeaveBtn');
+            if (!btn) return;
+            if (state.mode === 'online') {
+                const total = state.playerCount;
+                const voted = rematchState.votes.length;
+                const mine = rematchState.votes.includes(state.myTeam);
+                btn.disabled = mine;
+                btn.classList.toggle('opacity-60', mine);
+                btn.textContent = mine ? `⏳ 다른 플레이어 기다리는 중 (${voted}/${total})` : `⚔️ 같은 방에서 재대결 (${voted}/${total})`;
+                if (info) {
+                    info.textContent = '모든 플레이어가 재대결을 누르면 같은 팀·같은 규칙으로 바로 시작합니다.';
+                    info.classList.remove('hidden');
+                }
+                if (leaveBtn) leaveBtn.textContent = '방 나가고 새로 시작하기';
+            } else {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+                btn.textContent = '⚔️ 같은 설정으로 재대결';
+                if (info) info.classList.add('hidden');
+                if (leaveBtn) leaveBtn.textContent = '설정 바꿔서 새로 하기';
+            }
+        }
+
+        function handleRematch() {
+            if (state.mode === 'online') {
+                if (window.requestRematch) window.requestRematch();
+                return;
+            }
+            const mode = state.mode;
+            const count = state.playerCount;
+            startNewGame(mode, { playerCount: count, ruleset: state.ruleset, skins: state.skins.slice(0, count) });
         }
 
         /* ----- 게임 시작 설정 모달 (1인 플레이 / 온라인 대전 / 한 기기) ----- */
         const setupSel = {
             localOpp: 'ai', localCount: '2', localRules: 'variant',
-            onlineCount: '2', onlineRules: 'variant',
+            onlineCount: '2', onlineRules: 'variant', localMap: 'original', onlineMap: 'original',
             localTeams: [0], onlineTeam: null, takenTeams: []
         };
 

@@ -134,8 +134,21 @@
             pausedRemainingMs: null // 일시정지 시점의 남은 제한 시간
         };
 
+        // 팀당 말 개수: 전략 윷놀이는 2개, 나머지는 4개
+        function piecesPerTeam() {
+            return (state.rules && state.rules.strategy) ? 2 : 4;
+        }
+
+        function createInitialPieces() {
+            const n = piecesPerTeam();
+            return [0, 1, 2, 3].map(teamId =>
+                Array.from({ length: n }, (_, id) => ({ id, team: teamId, status: 'waiting', pos: null, prevPos: null }))
+            );
+        }
+
         function canLocalUserAct() {
             if (state.isAnimating || state.gameOver || state.autoPlaying || state.lobbyOpen || state.paused) return false;
+            if (typeof strategyActive === 'function' && strategyActive()) return false;
             if (state.mode === 'ai') return state.currentTurn === 0;
             if (state.mode === 'online') return state.currentTurn === state.myTeam;
             return true;
@@ -188,6 +201,11 @@
             const path = [curr];
 
             if (curr === 0) {
+                if (state.rules && state.rules.strategy) {
+                    // 전략 윷놀이: 마지막 칸에서 '도'로 나오는 기능은 없음 (개 이상이면 완주)
+                    if (steps >= 2) return { status: 'goal', pos: null, prevPos: 0, path: [0] };
+                    return null;
+                }
                 if (steps === 1) {
                     return { status: 'goal', pos: null, prevPos: 0, path: [0] };
                 }
@@ -216,7 +234,16 @@
             return { status: 'board', pos: curr, prevPos: prev, path };
         }
 
+        // 전략 윷놀이에서는 '도'가 빽도(뒤로 1칸) 역할만 합니다.
         function getMovableGroups(team, steps) {
+            if (steps === 1 && state.rules && state.rules.strategy) {
+                // 전략 윷놀이의 '도'는 앞으로 가는 기능 없이 빽도(뒤로 1칸)로만 씁니다.
+                return getMovableGroupsBase(team, -1).map(g => { g.isBack = true; return g; });
+            }
+            return getMovableGroupsBase(team, steps);
+        }
+
+        function getMovableGroupsBase(team, steps) {
             const groups = [];
             const teamPieces = state.pieces[team];
 

@@ -88,6 +88,9 @@
             <!-- 4인 모드일 때 판 아래쪽에 표시되는 황팀 대기석 -->
             <div id="boardCornerTeam3" class="hidden w-full max-w-[420px]"></div>
 
+            <!-- 전략 윷놀이: 두 사람이 윷가락 2개씩 고르는 패널 -->
+            <div id="strategyPanel" class="hidden w-full max-w-[420px] rounded-2xl p-3" style="background:#fbf5ea;border:2px solid #8c6239;box-shadow:0 6px 18px rgba(60,40,20,.25)"></div>
+
             <!-- 윷놀이판 바로 아래: 좌측(상단 게이지 바 + 하단 보유한 윷 패), 우측(윷 던지기 버튼) -->
             <div class="w-full max-w-[420px] grid grid-cols-[1.35fr_1fr] grid-rows-2 gap-2 items-stretch">
                 <!-- 좌측 상단: 파워 게이지 바 -->
@@ -212,6 +215,14 @@
                         <button class="opt-btn" data-group="localRules" data-value="original" onclick="pickOpt(this)">📜 전통 윷놀이<small>도·개·걸·윷·모만<br>특수 칸 없음 · 바로 던지기</small></button>
                         <button class="opt-btn selected" data-group="localRules" data-value="variant" onclick="pickOpt(this)">✨ 색다른 윷놀이<small>빽도·꽝·낙 · 천국·지옥·추락<br>파워 게이지</small></button>
                     </div>
+                    <button id="localStrategyBtn" class="opt-btn" style="flex:none;width:100%;margin-top:8px" data-group="localRules" data-value="strategy" onclick="pickOpt(this)">🧠 전략 윷놀이<small>윷가락 2개씩 나눠 골라 합치기 · 2인 전용</small></button>
+                </div>
+                <div id="localMapWrap" class="hidden">
+                    <div class="setup-label">전략 윷놀이 맵</div>
+                    <div class="flex gap-2">
+                        <button class="opt-btn selected" data-group="localMap" data-value="original" onclick="pickOpt(this)">📜 전통 윷놀이 맵<small>특수 칸 없음</small></button>
+                        <button class="opt-btn" data-group="localMap" data-value="variant" onclick="pickOpt(this)">✨ 색다른 윷놀이 맵<small>천국·지옥·추락 칸</small></button>
+                    </div>
                 </div>
                 <button class="setup-start bg-[#c83e37] hover:bg-[#b0322b] border-[#8c231e]" onclick="startLocalFromUI()">게임 시작</button>
             </div>
@@ -226,7 +237,7 @@
                 </div>
                 <div class="p-3.5 rounded-xl bg-[#f3e6ce] border border-[#d6c19c] space-y-3">
                     <div class="text-sm font-extrabold text-[#2b211b]">➕ 방 만들기</div>
-                    <div>
+                    <div id="onlineCountWrap">
                         <div class="setup-label">몇 명이서 할까요?</div>
                     <div class="flex gap-2">
                         <button class="opt-btn selected" data-group="onlineCount" data-value="2" onclick="pickOpt(this)">2명</button>
@@ -240,7 +251,15 @@
                         <button class="opt-btn" data-group="onlineRules" data-value="original" onclick="pickOpt(this)">📜 전통 윷놀이<small>도·개·걸·윷·모만<br>특수 칸 없음 · 바로 던지기</small></button>
                         <button class="opt-btn selected" data-group="onlineRules" data-value="variant" onclick="pickOpt(this)">✨ 색다른 윷놀이<small>빽도·꽝·낙 · 천국·지옥·추락<br>파워 게이지</small></button>
                     </div>
+                    <button id="onlineStrategyBtn" class="opt-btn" style="flex:none;width:100%;margin-top:8px" data-group="onlineRules" data-value="strategy" onclick="pickOpt(this)">🧠 전략 윷놀이<small>윷가락 2개씩 나눠 골라 합치기 · 2인 전용</small></button>
                     </div>
+                <div id="onlineMapWrap" class="hidden">
+                    <div class="setup-label">전략 윷놀이 맵</div>
+                    <div class="flex gap-2">
+                        <button class="opt-btn selected" data-group="onlineMap" data-value="original" onclick="pickOpt(this)">📜 전통 윷놀이 맵<small>특수 칸 없음</small></button>
+                        <button class="opt-btn" data-group="onlineMap" data-value="variant" onclick="pickOpt(this)">✨ 색다른 윷놀이 맵<small>천국·지옥·추락 칸</small></button>
+                    </div>
+                </div>
                     <button id="createOnlineRoomBtn" class="setup-start bg-[#2f5d3a] hover:bg-[#24492d] border-[#1b3822]" onclick="createOnlineRoomFromUI()">방 만들기</button>
                 </div>
                 <div class="p-3.5 rounded-xl bg-[#f3e6ce] border border-[#d6c19c] space-y-2.5">
@@ -276,6 +295,7 @@
                     <p class="font-bold text-[#7c2d12] mb-1">0. 윷놀이 종류</p>
                     <ul class="list-disc list-inside space-y-0.5">
                         <li><strong>📜 전통 윷놀이:</strong> 도·개·걸·윷·모만 나오고, 천국·지옥·추락 같은 특수 칸이 없습니다. 파워 게이지 없이 버튼을 눌러 바로 던집니다.</li>
+                        <li><span class="px-1 rounded bg-[#5b3e26] text-white text-[10px] font-bold">전략 윷놀이</span> <strong>AI 대결·온라인 2인 전용:</strong> 윷가락 4개를 두 사람이 2개씩 나눠 갖습니다. 매 라운드 15초 안에 <strong>앞면 2개 / 앞면 1개·뒷면 1개 / 뒷면 2개</strong> 중 하나를 고르고 [준비 완료]를 누르면, 둘 다 준비되는 즉시(또는 15초가 지나면) 두 선택의 앞면을 합쳐 결과가 나옵니다. 합친 앞면 4개 모, 3개 도, 2개 개, 1개 걸, 0개 윷이며, 윷·모는 한 번 더 합니다. 이동은 던진 차례인 사람이 하고 차례는 번갈아 돌아옵니다. 빽도·꽝·낙은 없고 <strong>'도'는 앞으로 가지 못하고 뒤로 1칸(빽도)으로만</strong> 쓸 수 있으며, 마지막 칸에서 '도'로 나오는 규칙은 없습니다(개 이상이면 완주). 맵은 전통 맵과 색다른 맵 중 고릅니다.</li>
                         <li><strong>✨ 색다른 윷놀이:</strong> 빽도·꽝·낙과 천국·지옥·추락 칸, 파워 게이지가 추가된 규칙입니다. 아래에서 <span class="px-1 rounded bg-[#b8332a] text-white text-[10px] font-bold">색다른 윷놀이</span> 표시가 붙은 항목이 해당됩니다.</li>
                     </ul>
                 </div>
@@ -335,8 +355,12 @@
             <div class="text-5xl mb-2">🏆</div>
             <h2 id="winTitle" class="text-2xl font-black font-traditional text-[#b8332a] mb-1">홍팀 승리!</h2>
             <p id="winSubtitle" class="text-sm text-[#5a4636] mb-5">4개의 말이 모두 무사히 완주했습니다.</p>
-            <button onclick="openModeModal()" class="w-full py-3 rounded-xl bg-[#b8332a] hover:bg-[#9e2a22] text-white font-bold shadow-lg cursor-pointer">
-                다시 한 판 하기
+            <button id="rematchBtn" onclick="handleRematch()" class="w-full py-3 rounded-xl bg-[#b8332a] hover:bg-[#9e2a22] text-white font-bold shadow-lg cursor-pointer">
+                ⚔️ 재대결
+            </button>
+            <p id="rematchInfo" class="hidden text-[11px] text-[#8c735b] mt-2"></p>
+            <button id="winLeaveBtn" onclick="openModeModal()" class="w-full mt-2 py-2.5 rounded-xl bg-[#efe4cc] hover:bg-[#e6d8b8] text-[#5a4636] text-sm font-bold border border-[#bfa47a] cursor-pointer">
+                설정 바꿔서 새로 하기
             </button>
         </div>
     </div>
@@ -344,6 +368,7 @@
     <script src="board.js"></script>
     <script src="player.js"></script>
     <script src="yut.js"></script>
+    <script src="strategy.js"></script>
     <script src="game.js"></script>
     <script type="module" src="main.js"></script>
 

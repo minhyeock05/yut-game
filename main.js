@@ -29,6 +29,7 @@
         let onlineSession = null;
         let hostSlotOwners = null;
         let lobbyData = { started: false, picks: [null, null, null, null] };
+        let hostRematchVote = null;
         let hostApplyPick = null;
 
         function persistOnlineSession(payload) {
@@ -124,6 +125,13 @@
                 ruleset: state.ruleset,
                 nicknames: state.nicknames || ['', '', '', ''],
                 skins: state.skins || [0, 1, 2, 3],
+                strategy: state.strategy ? {
+                    active: Boolean(state.strategy.active),
+                    round: state.strategy.round,
+                    picked: state.strategy.picked,
+                    ready: state.strategy.ready,
+                    remainingMs: (state.strategy.deadline === null || state.strategy.deadline === undefined) ? null : Math.max(0, state.strategy.deadline - Date.now())
+                } : null,
                 paused: Boolean(state.paused),
                 pausedBy: state.pausedBy,
                 pausedRemainingMs: state.pausedRemainingMs,
@@ -133,6 +141,21 @@
                 updatedAt: Date.now()
             };
         }
+
+        window.sendStrategyPick = function (choice, ready) {
+            if (roomLink && onlineSession) roomLink.send('STRAT_PICK', { clientKey: onlineSession.clientKey, choice, ready });
+        };
+
+        window.requestRematch = function () {
+            if (state.mode !== 'online' || !state.gameOver || !onlineSession) return;
+            if (onlineSession.role === 'host') {
+                if (hostRematchVote) hostRematchVote(0);
+            } else if (roomLink) {
+                if (!rematchState.votes.includes(state.myTeam)) rematchState.votes.push(state.myTeam);
+                roomLink.send('REMATCH', { clientKey: onlineSession.clientKey });
+                updateRematchUI();
+            }
+        };
 
         window.syncOnlineRoomState = async function (extraAction = null) {
             if (state.mode !== 'online') return;
@@ -188,9 +211,13 @@
                     const parsedAction = JSON.parse(data.lastAction);
                     if (parsedAction && parsedAction.id !== state.lastProcessedActionId) {
                         state.lastProcessedActionId = parsedAction.id;
-                        if (!forceApply && parsedAction.byTeam !== state.myTeam && parsedAction.type === 'THROW') {
+                        if (!forceApply && (parsedAction.byTeam !== state.myTeam || (parsedAction.outcome && parsedAction.outcome.picks)) && parsedAction.type === 'THROW') {
                             playWoodSound();
-                            triggerBoardYutThrowAnimation(parsedAction.sticks, parsedAction.outcome);
+                            triggerBoardYutThrowAnimation(parsedAction.sticks, parsedAction.outcome, parsedAction.byTeam);
+                            if (parsedAction.outcome && parsedAction.outcome.picks) {
+                                const pk = parsedAction.outcome.picks;
+                                addLog(`🧠 ${getTeamMeta(0).name} 앞면 ${pk[0]}개 + ${getTeamMeta(1).name} 앞면 ${pk[1]}개 = 앞면 ${pk[0] + pk[1]}개 → [${parsedAction.outcome.name}]`);
+                            }
                         }
                         if (!forceApply && parsedAction.byTeam !== state.myTeam && parsedAction.type === 'MOVE' && parsedAction.knockout) {
                             pendingKnockout = { k: parsedAction.knockout, byTeam: parsedAction.byTeam };
@@ -209,6 +236,15 @@
                 : Date.now() + data.timerRemainingMs;
             state.pendingMoves = data.pendingMoves ? JSON.parse(data.pendingMoves) : [];
             state.gameOver = Boolean(data.gameOver);
+            if (state.rules && state.rules.strategy && !(state.mode === 'online' && state.myTeam === 0 && !forceApply)) {
+                state.strategy = data.strategy ? {
+                    active: Boolean(data.strategy.active),
+                    round: data.strategy.round,
+                    picked: data.strategy.picked || [false, false],
+                    ready: data.strategy.ready || [false, false],
+                    deadline: (data.strategy.remainingMs === null || data.strategy.remainingMs === undefined) ? null : Date.now() + data.strategy.remainingMs
+                } : null;
+            }
             state.paused = Boolean(data.paused);
             state.pausedBy = (data.pausedBy === undefined) ? null : data.pausedBy;
             state.pausedRemainingMs = (data.pausedRemainingMs === undefined) ? null : data.pausedRemainingMs;
@@ -234,10 +270,18 @@
                 animateCapturedPieceKnockout(pendingKnockout.k.pos, pendingKnockout.k.prevPos, pendingKnockout.k.oppTeam, pendingKnockout.k.count, pendingKnockout.byTeam);
             }
 
+            if (prevGameOver && !state.gameOver) {
+                rematchState.votes = [];
+                document.getElementById('winModal').classList.add('hidden');
+                const logEl = document.getElementById('gameLog');
+                if (logEl) logEl.innerHTML = '';
+                addLog('재대결이 시작되었습니다.');
+            }
+
             if (!prevGameOver && state.gameOver) {
                 let winner = 0;
                 for (let t = 0; t < state.playerCount; t++) {
-                    if (state.pieces[t] && state.pieces[t].filter(p => p.status === 'goal').length === 4) {
+                    if (state.pieces[t] && state.pieces[t].filter(p => p.status === 'goal').length >= state.pieces[t].length) {
                         winner = t;
                         break;
                     }
@@ -682,6 +726,14 @@
                     let seat = null;
                     for (let t = 1; t < playerCount; t++) if (slotOwners[t] === msg.clientKey) seat = t;
                     if (seat !== null) hostApplyPick(seat, msg.skin);
+                } else if (msg.type === 'STRAT_PICK' && msg.clientKey) {
+                    let seat = null;
+                    for (let t = 1; t < playerCount; t++) if (slotOwners[t] === msg.clientKey) seat = t;
+                    if (seat !== null && typeof strategySetPick === 'function') strategySetPick(seat, Number(msg.choice), Boolean(msg.ready));
+                } else if (msg.type === 'REMATCH' && msg.clientKey) {
+                    let seat = null;
+                    for (let t = 1; t < playerCount; t++) if (slotOwners[t] === msg.clientKey) seat = t;
+                    if (seat !== null && hostRematchVote) hostRematchVote(seat);
                 } else if (msg.type === 'SYNC_STATE' && msg.payload) {
                     applyIncomingRemoteState(msg.payload);
                 } else if (msg.type === 'ANIM' && msg.event) {
@@ -715,6 +767,40 @@
                     persistOnlineSession();
                 }
                 link.send('PRESENCE', { joinedCount: onlineInfo.joined, playerCount, rev: state.rev || 0, names: state.nicknames, skins: state.skins, lobby: lobbyData });
+            };
+            hostRematchVote = (seat) => {
+                if (!state.gameOver || !Number.isInteger(seat)) return;
+                if (!rematchState.votes.includes(seat)) rematchState.votes.push(seat);
+                if (rematchState.votes.length >= playerCount) {
+                    rematchState.votes = [];
+                    state.pieces = createInitialPieces();
+                    state.turnStartPiecesSnapshot = clonePiecesSnapshot(state.pieces);
+                    state.currentTurn = 0;
+                    state.throwsLeft = 1;
+                    state.pendingMoves = [];
+                    state.selectedMoveId = null;
+                    state.selectedPieceKey = null;
+                    state.isAnimating = false;
+                    state.remoteAnimating = false;
+                    state.autoPlaying = false;
+                    state.gameOver = false;
+                    strategyReset();
+                    state.paused = false;
+                    state.pausedBy = null;
+                    state.pausedRemainingMs = null;
+                    state.lastSticks = [true, false, false, false];
+                    document.getElementById('winModal').classList.add('hidden');
+                    const logEl = document.getElementById('gameLog');
+                    if (logEl) logEl.innerHTML = '';
+                    addLog('재대결이 시작되었습니다.');
+                    resetTurnTimer();
+                    renderAll();
+                    link.send('REMATCH_STATUS', { votes: [] });
+                    window.syncOnlineRoomState();
+                } else {
+                    link.send('REMATCH_STATUS', { votes: rematchState.votes.slice() });
+                    updateRematchUI();
+                }
             };
             link.start();
 
@@ -820,7 +906,10 @@
                     }
 
                     // 입장 이후
-                    if (msg.type === 'SYNC_STATE' && msg.payload) {
+                    if (msg.type === 'REMATCH_STATUS') {
+                        rematchState.votes = Array.isArray(msg.votes) ? msg.votes.map(Number) : [];
+                        updateRematchUI();
+                    } else if (msg.type === 'SYNC_STATE' && msg.payload) {
                         applyIncomingRemoteState(msg.payload);
                     } else if (msg.type === 'ANIM' && msg.event) {
                         playRemoteMoveAnimation(msg.event);

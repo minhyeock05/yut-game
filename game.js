@@ -153,6 +153,7 @@
         }
 
         function renderControls() {
+            if (typeof renderStrategyPanel === 'function') renderStrategyPanel();
             const tMeta = getTeamMeta(state.currentTurn);
             const teamName = tMeta.name;
             const isHumanTurn = canLocalUserAct();
@@ -168,20 +169,22 @@
                 throwBtn.className = `${baseBtnLayout} text-white/70 bg-stone-400 cursor-not-allowed`;
             } else if (!isHumanTurn) {
                 throwBtn.disabled = true;
-                const waitingOpponentText = state.autoPlaying
+                const waitingOpponentText = (typeof strategyActive === 'function' && strategyActive())
+                    ? '🧠 전략 윷<br>고르는 중...'
+                    : state.autoPlaying
                     ? '시간 초과<br>자동 진행 중...'
                     : state.mode === 'online'
                     ? `${escapeHtml(teamName)} 차례<br>기다리는 중...`
                     : (state.mode === 'ai' && state.currentTurn !== 0 ? escapeHtml(getTeamMeta(state.currentTurn).name) + '(AI)<br>생각 중...' : '진행 중...');
                 throwBtn.innerHTML = `<span class="pointer-events-none select-none">${waitingOpponentText}</span>`;
                 throwBtn.className = `${baseBtnLayout} text-[#8c735b] bg-[#efe4cc] border-2 border-dashed border-[#bfa47a] cursor-not-allowed`;
-            } else if (state.throwsLeft > 0 && !state.isAnimating) {
+            } else if (state.throwsLeft > 0 && !state.isAnimating && !(state.rules && state.rules.strategy)) {
                 throwBtn.disabled = false;
                 throwBtn.innerHTML = `<span class="pointer-events-none select-none">${escapeHtml(teamName)} 윷 던지기!</span>`;
                 throwBtn.className = `${baseBtnLayout} text-white shadow-lg border-b-4 transition cursor-pointer touch-none ${tMeta.bgClass} ${tMeta.hoverClass} ${tMeta.borderClass}`;
             } else {
                 throwBtn.disabled = true;
-                const waitLabel = state.isAnimating ? '윷가락 날아가는 중...' : '말을 선택해<br>이동하세요';
+                const waitLabel = state.isAnimating ? '윷가락 날아가는 중...' : ((state.rules && state.rules.strategy && state.throwsLeft > 0) ? '🧠 전략 윷<br>고르는 중...' : '말을 선택해<br>이동하세요');
                 throwBtn.innerHTML = `<span class="pointer-events-none select-none">${waitLabel}</span>`;
                 throwBtn.className = `${baseBtnLayout} text-[#6b533e] bg-[#dfd0b4] border border-[#c7b08b] cursor-not-allowed`;
             }
@@ -265,6 +268,24 @@
                 const wrap = document.getElementById('localCountWrap');
                 if (wrap) wrap.classList.toggle('hidden', btn.dataset.value !== 'together');
             }
+            if (group === 'localOpp') {
+                const sb = document.getElementById('localStrategyBtn');
+                if (sb) sb.classList.toggle('hidden', btn.dataset.value === 'together');
+                if (btn.dataset.value === 'together' && setupSel.localRules === 'strategy') {
+                    const v = document.querySelector('[data-group="localRules"][data-value="variant"]');
+                    if (v) pickOpt(v);
+                }
+            }
+            if (group === 'localRules') {
+                const w = document.getElementById('localMapWrap');
+                if (w) w.classList.toggle('hidden', btn.dataset.value !== 'strategy');
+            }
+            if (group === 'onlineRules') {
+                const w = document.getElementById('onlineMapWrap');
+                if (w) w.classList.toggle('hidden', btn.dataset.value !== 'strategy');
+                const c = document.getElementById('onlineCountWrap');
+                if (c) c.classList.toggle('hidden', btn.dataset.value === 'strategy');
+            }
             if (group === 'localOpp' || group === 'localCount') renderTeamPickers();
         }
 
@@ -280,9 +301,13 @@
             if (typeof setOnlineModalMessage === 'function') setOnlineModalMessage('');
         }
 
+        function resolveRulesKey(rules, map) {
+            return rules === 'strategy' ? `strategy_${map || 'original'}` : rules;
+        }
+
         function startLocalFromUI() {
             if (setupSel.localOpp === 'ai') {
-                startNewGame('ai', { ruleset: setupSel.localRules, skins: setupSel.localTeams.slice(0, 1) });
+                startNewGame('ai', { ruleset: resolveRulesKey(setupSel.localRules, setupSel.localMap), skins: setupSel.localTeams.slice(0, 1) });
             } else {
                 const cnt = Number(setupSel.localCount);
                 if (setupSel.localTeams.length !== cnt) {
@@ -295,7 +320,7 @@
         }
 
         function createOnlineRoomFromUI() {
-            if (window.createOnlineRoom) window.createOnlineRoom(Number(setupSel.onlineCount), setupSel.onlineRules);
+            if (window.createOnlineRoom) window.createOnlineRoom(setupSel.onlineRules === 'strategy' ? 2 : Number(setupSel.onlineCount), resolveRulesKey(setupSel.onlineRules, setupSel.onlineMap));
         }
 
         /* ----- 설정 메뉴 (효과음 / 규칙 안내 / 새 게임) ----- */
@@ -343,9 +368,7 @@
         window.onload = function () {
             state.playerCount = 2;
             applyRuleset(state.ruleset);
-            state.pieces = [0, 1, 2, 3].map(teamId =>
-                [0, 1, 2, 3].map(id => ({ id, team: teamId, status: 'waiting', pos: null, prevPos: null }))
-            );
+            state.pieces = createInitialPieces();
             state.turnStartPiecesSnapshot = clonePiecesSnapshot(state.pieces);
             renderAll();
             if (window.tryResumeOnlineSession) window.tryResumeOnlineSession();
