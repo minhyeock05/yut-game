@@ -207,3 +207,22 @@ body {
             animation: hellPitVortex 0.9s cubic-bezier(0.55, 0.06, 0.68, 0.19) forwards;
         }
     
+
+/* ===== 3D 윷가락 (yut3d.js) ===== */
+.y3-scene { position: absolute; left: 50%; top: 50%; width: 410px; height: 410px; margin: -205px 0 0 -205px; transform-origin: 50% 50%; perspective: 900px; perspective-origin: 50% 35%; pointer-events: none; }
+.y3-st { position: absolute; left: 50%; top: 50%; width: 28px; height: 104px; margin: -52px 0 0 -14px; transform-style: preserve-3d; will-change: transform; }
+.y3-st * { position: absolute; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.y3-fl { left: 0; top: 0; width: 28px; height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: repeating-linear-gradient(90deg, rgba(160,125,84,.09) 0 1px, transparent 1px 4px), linear-gradient(180deg, #ecdbbd, #d9bf94); border-radius: 1px; }
+.y3-fl .y3-lbl { position: relative; }
+.y3-fc { top: 0; height: 104px; background-image: repeating-linear-gradient(0deg, rgba(80,52,24,.10) 0 1px, transparent 1px 5px), linear-gradient(180deg, #cdab78, #a98650); }
+.y3-cap { width: 28px; height: 14px; background: radial-gradient(circle at 50% 70%, #e2c89c, #b99461); }
+.y3-t { border-radius: 14px 14px 0 0; } .y3-b { border-radius: 0 0 14px 14px; }
+.y3-tag { width: 15px; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; color: #4a321f; }
+.y3-xm { position: relative; width: 12px; height: 12px; }
+.y3-xm::before, .y3-xm::after { content: ''; position: absolute; left: 50%; top: 50%; width: 13px; height: 2.5px; background: currentColor; opacity: .85; }
+.y3-xm::before { transform: translate(-50%, -50%) rotate(45deg); } .y3-xm::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.y3-lbl { padding: 2px 4px; border-radius: 4px; font-size: 10px; font-weight: 900; line-height: 1.15; text-align: center; }
+.y3-lbl-back { background: rgba(184,51,42,.92); color: #fff7e6; }
+.y3-lbl-fail { background: rgba(59,38,24,.92); color: #ffd166; font-size: 11px; }
+.y3-lbl-nak { background: #991b1b; color: #fff7e6; font-size: 11px; }
+.y3-sh { position: absolute; left: 50%; top: 50%; width: 26px; height: 100px; margin: -50px 0 0 -13px; border-radius: 13px / 46px; background: rgba(44,30,16,.34); filter: blur(3px); pointer-events: none; }

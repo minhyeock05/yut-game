@@ -186,75 +186,15 @@ function rollYutSticks(options = {}) {
             overlay.innerHTML = '';
             overlay.classList.remove('hidden');
 
-            const baseOffsets = [
-                { x: -64, y: 12, rot: -16 },
-                { x: -22, y: 24, rot: 8 },
-                { x: 22, y: 16, rot: -7 },
-                { x: 64, y: 26, rot: 17 }
-            ];
-
             const isNakOutcome = outcome && outcome.code === 'NAK';
             const nakStickIdx = isNakOutcome ? 3 : -1;
 
-            sticks.forEach((isFront, idx) => {
-                const stick = document.createElement('div');
-                const isThisStickNak = idx === nakStickIdx;
-                stick.className = `board-yut-stick ${isFront ? 'yut-front' : 'yut-back'} ${isThisStickNak ? 'board-yut-stick-nak' : ''}`;
-
-                const jitterX = (Math.random() - 0.5) * 14;
-                const jitterY = (Math.random() - 0.5) * 18;
-                const jitterRot = (Math.random() - 0.5) * 16;
-
-                const endX = baseOffsets[idx].x + jitterX;
-                const endY = baseOffsets[idx].y + jitterY;
-                const endRot = baseOffsets[idx].rot + jitterRot;
-                const startX = endX * 2.2 + (Math.random() - 0.5) * 60;
-                const startY = 180 + idx * 14;
-                const startRot = endRot - 260 + idx * 45;
-
-                stick.style.setProperty('--start-x', `${startX}px`);
-                stick.style.setProperty('--start-y', `${startY}px`);
-                stick.style.setProperty('--start-rot', `${startRot}deg`);
-                stick.style.setProperty('--end-x', `${endX}px`);
-                stick.style.setProperty('--end-y', `${endY}px`);
-                stick.style.setProperty('--end-rot', `${endRot}deg`);
-
-                if (isThisStickNak) {
-                    const outDir = Math.random() < 0.5 ? -1 : 1;
-                    const landingX = outDir * (145 + Math.random() * 20);
-                    const landingY = 18 + (Math.random() - 0.5) * 28;
-                    const landingRot = outDir * (22 + Math.random() * 16);
-
-                    stick.style.setProperty('--mid-x', `${landingX}px`);
-                    stick.style.setProperty('--mid-y', `${landingY}px`);
-                    stick.style.setProperty('--mid-rot', `${landingRot}deg`);
-                    stick.style.setProperty('--roll-dx', `${outDir * 115}px`);
-                    stick.style.setProperty('--roll-dy', `${36 + Math.random() * 22}px`);
-                    stick.style.setProperty('--roll-rot', `${outDir * 195}deg`);
-                }
-
-                stick.style.animationDelay = `${idx * 0.04}s`;
-
-                if (isThisStickNak) {
-                    stick.innerHTML = `
-                        <span class="px-1 py-0.5 rounded bg-[#991b1b] text-[#fff7e6] text-[11px] font-black font-traditional leading-none shadow-xs">낙</span>
-                    `;
-                } else if (isFront) {
-                    stick.innerHTML = `
-                        <span class="text-[11px] font-black text-[#704b24]/85 leading-none">✕</span>
-                        <span class="text-[11px] font-black text-[#704b24]/85 leading-none">✕</span>
-                        <span class="text-[11px] font-black text-[#704b24]/85 leading-none">✕</span>
-                    `;
-                } else if (idx === 0 && state.rules.backdo) {
-                    stick.innerHTML = `
-                        <span class="px-1 py-0.5 rounded bg-[#b8332a]/90 text-[#fff7e6] text-[10px] font-black font-traditional leading-tight tracking-tighter shadow-xs">빽<br>도</span>
-                    `;
-                } else if (idx === 3 && state.rules.fail) {
-                    stick.innerHTML = `
-                        <span class="px-1 py-0.5 rounded bg-[#3b2618]/90 text-[#ffd166] text-[11px] font-black font-traditional leading-none shadow-xs">꽝</span>
-                    `;
-                }
-                overlay.appendChild(stick);
+            // 3D 윷가락 모델 + 판 위로 뿌려지듯 굴러가는 던지기 애니메이션 (yut3d.js)
+            const rollMs = playYut3DThrow(overlay, sticks, nakStickIdx, idx => {
+                if (idx === nakStickIdx) return 'nak';
+                if (idx === 0 && state.rules.backdo) return 'back';
+                if (idx === 3 && state.rules.fail) return 'fail';
+                return '';
             });
 
             if (outcome) {
@@ -283,13 +223,13 @@ function rollYutSticks(options = {}) {
                 setTimeout(() => {
                     resultBadge.style.opacity = '1';
                     resultBadge.style.transform = 'translateY(-78px) scale(1)';
-                }, 420);
+                }, Math.max(420, Math.round(rollMs * 0.7)));
             }
 
             boardYutHideTimer = setTimeout(() => {
                 overlay.classList.add('hidden');
                 overlay.innerHTML = '';
-            }, 2350);
+            }, Math.max(2350, rollMs + 1300));
         }
 
         function hasAnyValidMove(team) {
