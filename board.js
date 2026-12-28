@@ -210,18 +210,27 @@
             churakLabel1.textContent = '추락';
             churakGuide1.appendChild(churakLabel1);
 
-            churakGuide1.appendChild(createEl('path', {
-                d: `M ${churak1From.x + 22} ${churak1From.y - 5} Q ${churak1From.x + 88} ${churak1From.y - 22} ${churak1To.x + 28} ${churak1To.y - 11}`,
-                fill: 'none',
-                stroke: 'url(#churakFallGrad)',
-                'stroke-width': '2.6',
-                'stroke-dasharray': '5 3',
-                'stroke-linecap': 'round'
-            }));
-            churakGuide1.appendChild(createEl('polygon', {
-                points: `${churak1To.x + 24},${churak1To.y - 8} ${churak1To.x + 35},${churak1To.y - 18} ${churak1To.x + 37},${churak1To.y - 6}`,
-                fill: '#dc2626'
-            }));
+            // 화살표 끝이 도착 칸(6번)의 테두리에 정확히 닿도록 곡선 끝점·화살촉을 계산
+            {
+                const sx = churak1From.x + 22, sy = churak1From.y - 5;
+                const qx = churak1From.x + 88, qy = churak1From.y - 22;
+                const dx = churak1To.x - qx, dy = churak1To.y - qy;
+                const dl = Math.hypot(dx, dy), ux = dx / dl, uy = dy / dl; // 곡선 끝 진행 방향
+                const ex = churak1To.x - ux * 25, ey = churak1To.y - uy * 25; // 칸 테두리 위의 끝점
+                const bx = ex - ux * 11, by = ey - uy * 11;                    // 화살촉 밑변 중심
+                churakGuide1.appendChild(createEl('path', {
+                    d: `M ${sx} ${sy} Q ${qx} ${qy} ${bx} ${by}`,
+                    fill: 'none',
+                    stroke: 'url(#churakFallGrad)',
+                    'stroke-width': '2.6',
+                    'stroke-dasharray': '5 3',
+                    'stroke-linecap': 'round'
+                }));
+                churakGuide1.appendChild(createEl('polygon', {
+                    points: `${ex},${ey} ${bx - uy * 7},${by + ux * 7} ${bx + uy * 7},${by - ux * 7}`,
+                    fill: '#dc2626'
+                }));
+            }
             svg.appendChild(churakGuide1);
 
             const churak2From = BOARD_NODES[27];

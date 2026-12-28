@@ -168,7 +168,9 @@
         <div class="bg-[#fbf5ea] max-w-md w-full rounded-2xl p-5 shadow-2xl border-2 border-[#8c6239] text-center max-h-[92vh] overflow-y-auto">
             <div class="text-3xl mb-1">🏮</div>
             <h2 class="text-xl font-bold font-traditional text-[#2b211b] mb-1">대기실</h2>
-            <div class="text-xs text-[#6b533e] mb-3">방 코드 <span id="lobbyCode" class="font-black tracking-widest text-[#2b211b] text-sm"></span></div>
+            <div class="text-xs text-[#6b533e] mb-3 flex items-center justify-center gap-2">방 코드 <span id="lobbyCode" class="font-black tracking-widest text-[#2b211b] text-lg select-all"></span>
+                <button type="button" onclick="copyRoomCode()" class="px-2 py-0.5 rounded-lg bg-[#5b3e26] hover:bg-[#704d30] text-white border border-[#8c6239] text-xs font-bold cursor-pointer">📋 복사</button>
+                <span id="lobbyCopyToast" class="hidden text-xs text-emerald-600 font-bold">복사됨!</span></div>
             <div id="lobbyStatus" class="text-sm font-extrabold text-[#2b211b] mb-3"></div>
             <div id="lobbyPlayers" class="space-y-1.5 mb-3 text-left"></div>
             <div id="lobbyTeamsWrap" class="hidden">

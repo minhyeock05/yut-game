@@ -1295,11 +1295,13 @@
         window.copyRoomCode = function () {
             if (!state.roomCode) return;
             const showToast = () => {
-                const toast = document.getElementById('copyToast');
-                if (toast) {
-                    toast.classList.remove('hidden');
-                    setTimeout(() => toast.classList.add('hidden'), 1500);
-                }
+                ['copyToast', 'lobbyCopyToast'].forEach((id) => {
+                    const toast = document.getElementById(id);
+                    if (toast) {
+                        toast.classList.remove('hidden');
+                        setTimeout(() => toast.classList.add('hidden'), 1500);
+                    }
+                });
             };
             const legacyCopy = () => {
                 try {
