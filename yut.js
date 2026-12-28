@@ -950,6 +950,7 @@ function rollYutSticks(options = {}) {
         }
 
         function resetTurnTimer() {
+            if (state.mode !== 'online') { state.timerDeadline = null; return; } // 한 기기 플레이는 시간 제한 없음
             const limit = currentTurnLimitMs();
             state.timerLimitMs = limit;
             if (state.paused) {
@@ -968,6 +969,7 @@ function rollYutSticks(options = {}) {
         }
 
         function timerIsRunning() {
+            if (state.mode !== 'online') return false;
             if (state.gameOver || state.winPending || state.autoPlaying || state.paused) return false;
             if (typeof strategyActive === 'function' && strategyActive()) return false;
             if (state.timerDeadline === null || state.timerDeadline === undefined) return false;
