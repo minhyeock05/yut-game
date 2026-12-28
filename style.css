@@ -15,17 +15,13 @@ body {
         .font-traditional {
             font-family: 'Gowun Batang', serif;
         }
-        /* 고서화 한지 질감 및 3x3 접힌 배접 자국 */
+        /* 고서화 한지 질감 */
         .hanji-board-frame {
             background-color: #ebdec5;
             background-image:
                 radial-gradient(circle at 18% 22%, rgba(162, 118, 66, 0.14) 0%, transparent 26%),
                 radial-gradient(circle at 82% 76%, rgba(145, 102, 54, 0.16) 0%, transparent 30%),
-                radial-gradient(circle at 75% 18%, rgba(120, 82, 42, 0.10) 0%, transparent 22%),
-                linear-gradient(to right, transparent 33.1%, rgba(92, 68, 44, 0.22) 33.3%, rgba(255, 250, 240, 0.35) 33.5%, transparent 33.8%),
-                linear-gradient(to right, transparent 66.4%, rgba(92, 68, 44, 0.22) 66.6%, rgba(255, 250, 240, 0.35) 66.8%, transparent 67.1%),
-                linear-gradient(to bottom, transparent 33.1%, rgba(92, 68, 44, 0.22) 33.3%, rgba(255, 250, 240, 0.35) 33.5%, transparent 33.8%),
-                linear-gradient(to bottom, transparent 66.4%, rgba(92, 68, 44, 0.22) 66.6%, rgba(255, 250, 240, 0.35) 66.8%, transparent 67.1%);
+                radial-gradient(circle at 75% 18%, rgba(120, 82, 42, 0.10) 0%, transparent 22%);
             box-shadow:
                 0 16px 32px -8px rgba(48, 32, 16, 0.28),
                 inset 0 0 42px rgba(138, 101, 58, 0.28);
