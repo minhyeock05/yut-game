@@ -133,28 +133,25 @@
             svg.appendChild(createEl('circle', {
                 cx: CX, cy: CY, r: OUTER_R,
                 fill: 'none',
-                stroke: '#5a432e',
-                'stroke-width': '3',
-                'stroke-opacity': '0.55',
-                filter: 'url(#inkBrush)'
+                stroke: '#a8743a',
+                'stroke-width': '5',
+                'stroke-opacity': '0.8'
             }));
 
             svg.appendChild(createEl('line', {
                 x1: BOARD_NODES[15].x, y1: BOARD_NODES[15].y,
                 x2: BOARD_NODES[5].x, y2: BOARD_NODES[5].y,
-                stroke: '#5a432e',
-                'stroke-width': '2.8',
-                'stroke-opacity': '0.5',
-                filter: 'url(#inkBrush)'
+                stroke: '#a8743a',
+                'stroke-width': '4.6',
+                'stroke-opacity': '0.8'
             }));
 
             svg.appendChild(createEl('line', {
                 x1: BOARD_NODES[10].x, y1: BOARD_NODES[10].y,
                 x2: BOARD_NODES[0].x, y2: BOARD_NODES[0].y,
-                stroke: '#5a432e',
-                'stroke-width': '2.8',
-                'stroke-opacity': '0.5',
-                filter: 'url(#inkBrush)'
+                stroke: '#a8743a',
+                'stroke-width': '4.6',
+                'stroke-opacity': '0.8'
             }));
 
             const startGuide = createEl('g', {});
@@ -383,8 +380,8 @@
 
             Object.values(BOARD_NODES).forEach(node => {
                 const r = node.isHome ? 25 : (node.isDouble ? 23 : 17);
-                let nodeFill = '#f4ead5';
-                let nodeStroke = '#2b211b';
+                let nodeFill = '#f6e2b0';
+                let nodeStroke = '#8a5a2b';
                 if (CHURAK_MAP[node.id] !== undefined) {
                     nodeFill = '#ffe4e6';
                     nodeStroke = '#e11d48';
@@ -400,8 +397,7 @@
                     cx: node.x, cy: node.y, r: r,
                     fill: nodeFill,
                     stroke: nodeStroke,
-                    'stroke-width': (node.isDouble || node.id === HEAVEN_NODE || node.id === HELL_NODE || CHURAK_MAP[node.id] !== undefined) ? '3.2' : '2.6',
-                    filter: 'url(#inkBrush)'
+                    'stroke-width': (node.isDouble || node.id === HEAVEN_NODE || node.id === HELL_NODE || CHURAK_MAP[node.id] !== undefined) ? '4.6' : '4'
                 }));
 
                 if (CHURAK_MAP[node.id] !== undefined) {
@@ -442,9 +438,8 @@
                     svg.appendChild(createEl('circle', {
                         cx: node.x, cy: node.y, r: r - 5.5,
                         fill: 'none',
-                        stroke: '#2b211b',
-                        'stroke-width': '1.8',
-                        filter: 'url(#inkBrush)'
+                        stroke: '#8a5a2b',
+                        'stroke-width': '2.6'
                     }));
                 }
             });
@@ -857,7 +852,7 @@
                 for (let t = 0; t < state.playerCount; t++) {
                     if (fin.includes(t)) continue;
                     const m = getTeamMeta(t);
-                    html += `<div class="flex items-center gap-2 py-1.5 px-3 rounded-lg bg-[#f3ead8] border border-dashed border-[#bfa47a] text-sm font-bold text-[#6b533e]"><span class="text-lg">🎲</span><span class="${m.textClass}">${escapeHtml(teamLabelForRank(t))}</span><span class="ml-auto text-[11px]">경기 중</span></div>`;
+                    html += `<div class="flex items-center gap-2 py-1.5 px-3 rounded-lg bg-[#f3ead8] border border-dashed border-[#bfa47a] text-sm font-bold text-[#6b533e]"><span class="${m.textClass}">${escapeHtml(teamLabelForRank(t))}</span><span class="ml-auto text-[11px]">경기 중</span></div>`;
                 }
                 rankEl.innerHTML = html;
                 rankEl.classList.toggle('hidden', state.playerCount <= 2 && !state.gameOver);

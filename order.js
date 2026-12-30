@@ -147,7 +147,7 @@ async function runOrderDraw(seq) {
         await orderSleep(showAfter);
         if (!alive()) return null;
         roundObj.throws.push({ team: t, code: outcome.code, name: outcome.name });
-        addLog(`🎲 선 정하기 · ${orderTeamName(t)}: [${outcome.name}]`);
+        addLog(`선 정하기 · ${orderTeamName(t)}: [${outcome.name}]`);
         renderAll();
         if (state.mode === 'online' && window.syncOnlineRoomState) window.syncOnlineRoomState();
         await orderSleep(Math.max(900, ORDER_THROW_GAP_MS - showAfter));
@@ -246,7 +246,7 @@ function renderOrderDraw() {
     const all = (d.rounds || []).filter(rd => rd.throws.length || rd.tie);
     const orderHtml = (d.stage === 'result' && d.order)
         ? `<div style="margin-top:3px;padding:3px 8px;border-radius:9px;background:#fff1d6;border:1px solid #e0b36a;font-size:13px;font-weight:900;color:#2b211b">🏁 순서 &nbsp;${d.order.map(chip).join(' → ')}</div>` : '';
-    const build = (list) => `<div style="font-weight:900;font-size:14px;color:#2b211b">🎲 순서 정하는 중…</div>${rowsHtml(list)}${orderHtml}`;
+    const build = (list) => `<div style="font-weight:900;font-size:14px;color:#2b211b">순서 정하는 중…</div>${rowsHtml(list)}${orderHtml}`;
     let html = build(all);
     panel.innerHTML = html;
     panel.classList.remove('hidden');

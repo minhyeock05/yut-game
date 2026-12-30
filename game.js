@@ -173,7 +173,7 @@
                     throwBtn.className = `${baseBtnLayout} text-white shadow-lg border-b-4 transition cursor-pointer touch-none ${wm.bgClass} ${wm.hoverClass} ${wm.borderClass}`;
                 } else {
                     throwBtn.disabled = true;
-                    throwBtn.innerHTML = '<span class="pointer-events-none select-none">🎲 순서 정하는 중...</span>';
+                    throwBtn.innerHTML = '<span class="pointer-events-none select-none">순서 정하는 중...</span>';
                     throwBtn.className = `${baseBtnLayout} text-[#8c735b] bg-[#efe4cc] border-2 border-dashed border-[#bfa47a] cursor-not-allowed`;
                 }
             } else if (state.gameOver) {

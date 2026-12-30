@@ -1,0 +1,71 @@
+/* ===== 청사 윷놀이 · 픽셀마을: 옛날 도트 그래픽 마을 느낌 ===== */
+:root { --px-dark:#2a1608; --px-wood:#6b4423; --px-wood2:#8a5a2b; --px-gold:#e0a83a; --px-parch:#f0dba5; --px-parch2:#e6c98e; }
+body.pixel { font-family: 'Galmuri11', 'Galmuri9', 'Noto Sans KR', sans-serif; background: #dcbb7c; background-image: none; color: var(--px-dark); }
+body.pixel * { letter-spacing: 0; }
+#pixelScene { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; z-index: -1; pointer-events: none; }
+body.pixel .font-traditional { font-family: 'Galmuri11', 'Gowun Batang', serif; }
+
+/* 도트 테두리 헬퍼: 각진 모서리 + 겹테두리 */
+body.pixel header { background: linear-gradient(180deg, #7a4d27 0 50%, #6b4423 50% 100%) !important; border-bottom: 4px solid var(--px-dark) !important; box-shadow: 0 4px 0 var(--px-gold), 0 8px 0 var(--px-dark); }
+body.pixel header h1 { text-shadow: 2px 2px 0 var(--px-dark); font-size: 18px; }
+body.pixel header button, body.pixel header #rulesetBadge { background: var(--px-parch) !important; color: var(--px-dark) !important; border: 3px solid var(--px-dark) !important; border-radius: 0 !important; box-shadow: inset 0 0 0 2px var(--px-gold), 2px 2px 0 var(--px-dark); }
+body.pixel #rulesetBadge { background: #ffe9a8 !important; }
+body.pixel #onlineStatusBar { background: #2a1608 !important; }
+
+body.pixel .px-card,
+body.pixel [id^="boardCornerTeam"] > div,
+body.pixel #strategyPanel,
+body.pixel #chatPanel,
+body.pixel #settingsMenu {
+  background-color: var(--px-parch) !important;
+  background-image: repeating-linear-gradient(0deg, rgba(120,80,30,.07) 0 2px, transparent 2px 4px) !important;
+  border: 4px solid var(--px-dark) !important; border-radius: 0 !important;
+  box-shadow: inset 0 0 0 3px var(--px-gold), inset 0 0 0 5px #7a4d27, 4px 4px 0 var(--px-dark) !important;
+}
+
+/* 윷판: 돌 테두리 + 누런 마당 */
+body.pixel .hanji-board-frame {
+  background-color: #ecd49a;
+  background-image: repeating-linear-gradient(45deg, rgba(150,105,45,.10) 0 4px, transparent 4px 8px), radial-gradient(circle at 25% 20%, rgba(255,255,255,.35), transparent 45%);
+  border: 12px solid #8f8a7c !important; border-radius: 0 !important;
+  box-shadow: 0 0 0 4px var(--px-dark), inset 0 0 0 4px var(--px-dark), inset 0 0 0 8px #c8923f, 6px 6px 0 4px var(--px-dark) !important;
+  border-image: none;
+}
+body.pixel .hanji-board-frame::before, body.pixel .hanji-board-frame::after { content: ''; position: absolute; width: 26px; height: 26px; background: #a8a294; border: 4px solid var(--px-dark); z-index: 3; pointer-events: none; box-shadow: inset 4px 4px 0 #cfc9ba, inset -4px -4px 0 #7e786a; }
+body.pixel .hanji-board-frame::before { top: -18px; left: -18px; }
+body.pixel .hanji-board-frame::after { bottom: -18px; right: -18px; }
+body.pixel #yutBoardSvg, body.pixel #yutBoardSvg * { shape-rendering: crispEdges; }
+body.pixel #yutBoardSvg text { font-family: 'Galmuri11', 'Noto Sans KR', sans-serif; }
+
+/* 던지기 버튼: 금테 두른 붉은 현판 */
+body.pixel #throwBtn { border-radius: 0 !important; font-size: 16px; text-shadow: 2px 2px 0 rgba(0,0,0,.5); border-bottom-width: 0 !important;
+  box-shadow: inset 0 0 0 3px var(--px-gold), inset 0 0 0 6px var(--px-dark), 0 0 0 4px var(--px-dark), 5px 5px 0 4px var(--px-dark) !important; }
+body.pixel #throwBtn:disabled { box-shadow: inset 0 0 0 3px #b9a373, inset 0 0 0 6px #6a5a3a, 0 0 0 4px var(--px-dark), 3px 3px 0 4px var(--px-dark) !important; }
+body.pixel #throwBtn:not(:disabled):active { transform: translate(3px, 3px); box-shadow: inset 0 0 0 3px var(--px-gold), inset 0 0 0 6px var(--px-dark), 0 0 0 4px var(--px-dark) !important; }
+
+/* 게이지 */
+body.pixel #yutGaugeTrack { height: 22px !important; border-radius: 0 !important; background: #3a2412 !important; border: 4px solid var(--px-dark) !important; box-shadow: 0 0 0 3px var(--px-gold), 3px 3px 0 3px var(--px-dark); }
+body.pixel #yutGaugeFill { background: repeating-linear-gradient(90deg, #ffb52e 0 6px, #ffd25e 6px 12px) !important; }
+body.pixel #yutGaugeMarker { border-radius: 0 !important; background: #fff !important; }
+
+/* 순서 정하기 안내 칸 */
+body.pixel #orderDrawPanel { background: var(--px-parch) !important; border: 4px solid var(--px-dark) !important; border-radius: 0 !important; box-shadow: inset 0 0 0 3px var(--px-gold), 4px 4px 0 var(--px-dark) !important; }
+
+/* 모달 */
+body.pixel #modeModal > div, body.pixel #lobbyOverlay > div, body.pixel #rulesModal > div, body.pixel #winModal > div, body.pixel #pauseOverlay > div {
+  background-color: var(--px-parch) !important; background-image: repeating-linear-gradient(0deg, rgba(120,80,30,.07) 0 2px, transparent 2px 4px) !important;
+  border: 5px solid var(--px-dark) !important; border-radius: 0 !important;
+  box-shadow: inset 0 0 0 4px var(--px-gold), inset 0 0 0 7px #7a4d27, 7px 7px 0 var(--px-dark) !important; }
+body.pixel #modeModal { background: #dcbb7c url('scene.svg') center / cover no-repeat !important; image-rendering: pixelated; }
+body.pixel #lobbyOverlay, body.pixel #rulesModal, body.pixel #winModal, body.pixel #pauseOverlay { background: rgba(20,10,4,.6) !important; }
+body.pixel .setup-tab { background: #d7b878; color: #5a3a1c; border: 3px solid var(--px-dark); border-radius: 0; font-size: 13px; box-shadow: inset 0 0 0 2px #f3dca0; }
+body.pixel .setup-tab.active { background: #6b4423; color: #ffe9a8; box-shadow: inset 0 0 0 2px var(--px-gold), 2px 2px 0 var(--px-dark); }
+body.pixel .opt-btn, body.pixel .team-btn { background: #fff3cf; border: 3px solid var(--px-dark); border-radius: 0; box-shadow: inset 0 0 0 2px #e6c98e, 2px 2px 0 var(--px-dark); }
+body.pixel .opt-btn.selected, body.pixel .team-btn.selected { background: #ffd9a0; border-color: #8a1c14; box-shadow: inset 0 0 0 2px var(--px-gold), 3px 3px 0 #8a1c14; color: #5a1008; }
+body.pixel .setup-start { border-radius: 0; border-bottom: 0 !important; font-size: 15px; box-shadow: inset 0 0 0 3px var(--px-gold), inset 0 0 0 6px var(--px-dark), 0 0 0 3px var(--px-dark), 5px 5px 0 3px var(--px-dark); text-shadow: 2px 2px 0 rgba(0,0,0,.5); }
+body.pixel .setup-label { color: #5a3a1c; }
+body.pixel h2.font-traditional, body.pixel #modeModal h2 { color: #7a1c14; text-shadow: 2px 2px 0 #f6e2b0; }
+
+/* 결과 글씨: 두루마리 현판 */
+body.pixel #boardYutOverlay > div[class*="rounded-2xl"] { background: var(--px-parch) !important; border: 4px solid var(--px-dark) !important; border-radius: 0 !important; box-shadow: inset 0 0 0 3px var(--px-gold), 4px 4px 0 var(--px-dark) !important; }
+body.pixel .rounded-xl, body.pixel .rounded-2xl, body.pixel .rounded-lg { border-radius: 0 !important; }

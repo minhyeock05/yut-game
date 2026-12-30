@@ -2,10 +2,10 @@
            3. 게임 상태 관리 & 진영(홍팀 · 청팀 · 녹팀) 메타데이터
            ========================================================================== */
         const TEAM_META = [
-            { id: 0, name: '병뚜껑', short: '병', hex: '#c83e37', light: '#e9766f', dark: '#7f1f1a', bgClass: 'bg-[#c83e37]', hoverClass: 'hover:bg-[#b0322b]', borderClass: 'border-[#8c231e]', textClass: 'text-[#b8332a]', activeCardClass: 'bg-[#fff0ef] border-[#c83e37] ring-4 ring-[#c83e37]/25 shadow-lg scale-[1.03]' },
-            { id: 1, name: '동전', short: '동', hex: '#d4a02a', light: '#f3d57a', dark: '#7a5410', bgClass: 'bg-[#b7791f]', hoverClass: 'hover:bg-[#9a6412]', borderClass: 'border-[#7c5210]', textClass: 'text-[#9a6412]', activeCardClass: 'bg-[#fff8e6] border-[#b7791f] ring-4 ring-[#b7791f]/25 shadow-lg scale-[1.03]' },
-            { id: 2, name: '칩', short: '칩', hex: '#235789', light: '#5b8fc4', dark: '#12304f', bgClass: 'bg-[#235789]', hoverClass: 'hover:bg-[#1b456e]', borderClass: 'border-[#143454]', textClass: 'text-[#235789]', activeCardClass: 'bg-[#ebf4fd] border-[#235789] ring-4 ring-[#235789]/25 shadow-lg scale-[1.03]' },
-            { id: 3, name: '조약돌', short: '돌', hex: '#8a857c', light: '#c4bfb5', dark: '#4a463f', bgClass: 'bg-[#75706a]', hoverClass: 'hover:bg-[#5e5a55]', borderClass: 'border-[#46423e]', textClass: 'text-[#5e5a55]', activeCardClass: 'bg-[#f1efec] border-[#75706a] ring-4 ring-[#75706a]/25 shadow-lg scale-[1.03]' }
+            { id: 0, name: '전사', short: '전', hex: '#c83e37', light: '#e9766f', dark: '#7f1f1a', bgClass: 'bg-[#c83e37]', hoverClass: 'hover:bg-[#b0322b]', borderClass: 'border-[#8c231e]', textClass: 'text-[#b8332a]', activeCardClass: 'bg-[#fff0ef] border-[#c83e37] ring-4 ring-[#c83e37]/25 shadow-lg scale-[1.03]' },
+            { id: 1, name: '도적', short: '적', hex: '#d4a02a', light: '#f3d57a', dark: '#7a5410', bgClass: 'bg-[#b7791f]', hoverClass: 'hover:bg-[#9a6412]', borderClass: 'border-[#7c5210]', textClass: 'text-[#9a6412]', activeCardClass: 'bg-[#fff8e6] border-[#b7791f] ring-4 ring-[#b7791f]/25 shadow-lg scale-[1.03]' },
+            { id: 2, name: '주술사', short: '술', hex: '#235789', light: '#5b8fc4', dark: '#12304f', bgClass: 'bg-[#235789]', hoverClass: 'hover:bg-[#1b456e]', borderClass: 'border-[#143454]', textClass: 'text-[#235789]', activeCardClass: 'bg-[#ebf4fd] border-[#235789] ring-4 ring-[#235789]/25 shadow-lg scale-[1.03]' },
+            { id: 3, name: '도사', short: '사', hex: '#8a857c', light: '#c4bfb5', dark: '#4a463f', bgClass: 'bg-[#75706a]', hoverClass: 'hover:bg-[#5e5a55]', borderClass: 'border-[#46423e]', textClass: 'text-[#5e5a55]', activeCardClass: 'bg-[#f1efec] border-[#75706a] ring-4 ring-[#75706a]/25 shadow-lg scale-[1.03]' }
         ];
 
         function escapeHtml(v) {
@@ -59,40 +59,59 @@
         function drawPiece(parent, meta, cx, cy, r, count, stroke, sw) {
             const g = createEl('g', {});
             const skin = meta.skin;
-            if (skin === 0) {
-                const pts = [];
-                for (let k = 0; k < 24; k++) {
-                    const a = (Math.PI * 2 * k) / 24 - Math.PI / 2;
-                    const rr = k % 2 === 0 ? r * 1.04 : r * 0.9;
-                    pts.push(`${(cx + Math.cos(a) * rr).toFixed(2)},${(cy + Math.sin(a) * rr).toFixed(2)}`);
+            // 픽셀마을 말: 도트 캐릭터 (0 전사 · 1 도적 · 2 주술사 · 3 도사)
+            const SPR = [
+              [ // 전사: 투구 + 검
+                '...oooo....','..oddddo..w','..odlldo..w','..oseseo..w','..osssso..w','.occccccoow','oscccccsoow','oocgggcoow.','..occccoo..','..oddoddo..','..obbobbo..','..ooo.ooo..'],
+              [ // 도적: 두건 + 복면 + 단검
+                '...oooo....','..occcco...','.occccccdo.','.ocseseco..','.ocddddco..','.occccccoo.','ooscccccsow','.occgggcooW','..occccoo..','..oddoddo..','..obbobbo..','..ooo.ooo..'],
+              [ // 주술사: 뾰족모자 + 수염 + 지팡이
+                '....oo...g.','...oddo..gg','..oddddo.gb','.oooooooobo','..oseseo.ob','..owwwwo.ob','.occcwccoob','oscccwcccsb','.occcccco.b','.occcccco.b','.odcccdo..b','..ooooo...o'],
+              [ // 도사: 상투 + 긴 도포 + 부적
+                '...ooo.....','..ohhho....','..oseseo...','..osssso...','.occccccco.','oscclcclcso','.occgggcco.','.occcccco.W','.occcccco.W','.odcccccdo.','.odddddddo.','.ooooooooo.']
+            ];
+            const spr = SPR[((meta.skin | 0) % 4 + 4) % 4];
+            const sw0 = 11, sh0 = spr.length;
+            const pal = { o: '#2a1608', s: '#f6c9a0', e: '#2a1608', h: '#3a2414', c: meta.hex, d: meta.dark, l: meta.light, g: '#f2c04a', w: '#eeeeee', W: '#fff3c0', b: '#7a4d27' };
+            const sprite = (px, py, rr, shadow) => {
+                const cell = (rr * 3.1) / sh0;
+                const x0 = px - (sw0 * cell) / 2, y1 = py + rr * 1.15, y0 = y1 - sh0 * cell;
+                if (shadow) g.appendChild(createEl('ellipse', { cx: px + 1, cy: y1 - cell * 0.3, rx: rr * 0.95, ry: rr * 0.26, fill: 'rgba(40,20,5,0.38)' }));
+                const grp = createEl('g', { 'shape-rendering': 'crispEdges' });
+                for (let ry = 0; ry < sh0; ry++) {
+                    const row = spr[ry];
+                    for (let rx = 0; rx < row.length; rx++) {
+                        const ch = row[rx];
+                        if (ch === '.' || !pal[ch]) continue;
+                        grp.appendChild(createEl('rect', { x: (x0 + rx * cell).toFixed(2), y: (y0 + ry * cell).toFixed(2), width: (cell + 0.35).toFixed(2), height: (cell + 0.35).toFixed(2), fill: pal[ch] }));
+                    }
                 }
-                g.appendChild(createEl('polygon', { points: pts.join(' '), fill: meta.hex, stroke, 'stroke-width': sw, 'stroke-linejoin': 'round' }));
-                g.appendChild(createEl('circle', { cx, cy, r: r * 0.66, fill: meta.light, stroke: meta.dark, 'stroke-width': 1.4 }));
-                g.appendChild(createEl('circle', { cx, cy, r: r * 0.3, fill: meta.hex, stroke: meta.dark, 'stroke-width': 1 }));
-            } else if (skin === 1) {
-                g.appendChild(createEl('circle', { cx, cy, r, fill: meta.hex, stroke, 'stroke-width': sw }));
-                g.appendChild(createEl('circle', { cx, cy, r: r * 0.78, fill: meta.light, stroke: meta.dark, 'stroke-width': 1.4 }));
-                const t = createEl('text', { x: cx, y: cy + r * 0.34, 'text-anchor': 'middle', fill: meta.dark, 'font-size': (r * 1.0).toFixed(1), 'font-weight': '900' });
-                t.textContent = '₩';
-                g.appendChild(t);
-            } else if (skin === 2) {
-                g.appendChild(createEl('circle', { cx, cy, r, fill: meta.hex, stroke, 'stroke-width': sw }));
-                const rr = r * 0.82;
-                const dash = (Math.PI * 2 * rr) / 16;
-                g.appendChild(createEl('circle', { cx, cy, r: rr, fill: 'none', stroke: '#ffffff', 'stroke-width': r * 0.28, 'stroke-dasharray': `${dash.toFixed(2)} ${dash.toFixed(2)}` }));
-                g.appendChild(createEl('circle', { cx, cy, r: r * 0.5, fill: meta.light, stroke: '#ffffff', 'stroke-width': 1.5 }));
-                g.appendChild(createEl('circle', { cx, cy, r: r * 0.22, fill: meta.dark }));
-            } else {
-                g.appendChild(createEl('ellipse', { cx, cy, rx: r * 1.05, ry: r * 0.86, fill: meta.hex, stroke, 'stroke-width': sw, transform: `rotate(-18 ${cx} ${cy})` }));
-                g.appendChild(createEl('ellipse', { cx: cx - r * 0.3, cy: cy - r * 0.3, rx: r * 0.38, ry: r * 0.2, fill: meta.light, opacity: '0.75', transform: `rotate(-18 ${cx} ${cy})` }));
-                [[0.35, 0.25, 0.07], [0.1, 0.5, 0.06], [0.5, -0.1, 0.05], [-0.4, 0.3, 0.05]].forEach(([dx, dy, rad]) =>
-                    g.appendChild(createEl('circle', { cx: cx + r * dx, cy: cy + r * dy, r: r * rad, fill: meta.dark, opacity: '0.7' })));
-            }
+                g.appendChild(grp);
+                return { cell, x0, y0 };
+            };
             if (count > 1) {
-                g.appendChild(createEl('circle', { cx: cx + r * 0.72, cy: cy + r * 0.72, r: 8.5, fill: '#2b211b', stroke: '#ffffff', 'stroke-width': 1.5 }));
-                const bt = createEl('text', { x: cx + r * 0.72, y: cy + r * 0.72 + 3.8, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': '11', 'font-weight': 'bold' });
+                // 업기: 업힌 말이 등 뒤에서 목을 감싸고, 다리는 업은 말 옆구리로 늘어짐. 2개든 4개든 그림은 같고 숫자만 다름
+                const rr = r * 0.92;
+                sprite(cx + r * 0.08, cy - r * 0.62, rr, false);
+                const car = sprite(cx - r * 0.04, cy + r * 0.3, rr, true);
+                const C = (col, row) => [(car.x0 + col * car.cell).toFixed(2), (car.y0 + row * car.cell).toFixed(2)];
+                const R = (col, row, w, h, fill) => {
+                    const [x, y] = C(col, row);
+                    g.appendChild(createEl('rect', { x, y, width: (w * car.cell + 0.3).toFixed(2), height: (h * car.cell + 0.3).toFixed(2), fill, stroke: '#2a1608', 'stroke-width': 0.9, 'shape-rendering': 'crispEdges' }));
+                };
+                // 업힌 말의 다리(양옆으로 늘어짐) + 신발
+                R(-0.7, 7.6, 1.5, 2.6, meta.dark);  R(-0.7, 10.2, 1.5, 0.9, '#7a4d27');
+                R(10.2, 7.6, 1.5, 2.6, meta.dark);  R(10.2, 10.2, 1.5, 0.9, '#7a4d27');
+                // 업힌 말의 팔(어깨 위로 앞으로 감싸 안음) + 손
+                R(1.6, 4.5, 2.3, 1.2, meta.hex);   R(3.4, 5.4, 1.2, 1.2, '#f6c9a0');
+                R(6.9, 4.5, 2.3, 1.2, meta.hex);   R(6.4, 5.4, 1.2, 1.2, '#f6c9a0');
+                const bx = cx + r * 0.95, by = cy + r * 1.05;
+                g.appendChild(createEl('rect', { x: bx - 9, y: by - 9, width: 18, height: 18, fill: '#2b211b', stroke: '#ffd166', 'stroke-width': 2, 'shape-rendering': 'crispEdges' }));
+                const bt = createEl('text', { x: bx, y: by + 4.5, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': '13', 'font-weight': 'bold' });
                 bt.textContent = String(count);
                 g.appendChild(bt);
+            } else {
+                sprite(cx, cy, r, true);
             }
             parent.appendChild(g);
             return g;
@@ -100,7 +119,7 @@
 
         // 대기석 등에 쓰는 작은 말 아이콘(SVG 요소)
         function pieceIconSvg(meta, px = 32) {
-            const svg = createEl('svg', { viewBox: '-21 -21 42 42', width: px, height: px });
+            const svg = createEl('svg', { viewBox: '-28 -37 56 60', width: px, height: Math.round(px * 60 / 56) });
             svg.style.display = 'block';
             drawPiece(svg, meta, 0, 0, 17, 1, '#ffffff', 2);
             return svg;

@@ -3,22 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>청사 윷놀이</title>
+    <title>바람 윷놀이 · 픽셀마을</title>
     <meta name="claude:search" content="A Korean traditional Yut Nori board game with a round hanji-paper board. Hold and release a power gauge to throw four yut sticks, move pieces, capture, stack, and race against an AI or friends in 2-3 player modes. Also called Yutnori, Korean board game.">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="theme.css">
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col pixel">
+<img id="pixelScene" src="scene.svg" alt="" aria-hidden="true">
 <div id="orderDrawPanel" class="hidden" style="position:fixed;left:50%;top:46px;transform:translateX(-50%);z-index:35;width:min(94vw,380px);background:#fbf5ea;border:2px solid #8c6239;border-radius:14px;padding:6px 10px;box-shadow:0 10px 30px rgba(40,25,10,.4)"></div>
     <!-- 상단 영역 (헤더 + 온라인 배너) -->
     <div id="topChrome" class="sticky top-0 z-40">
     <header class="w-full bg-[#4a321f] text-[#f9efe0] px-3 py-1 shadow-md border-b-2 border-[#8c6239]">
         <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
-                <span class="text-lg">🎲</span>
-                <h1 class="text-base sm:text-lg font-bold font-traditional tracking-wide whitespace-nowrap">청사 윷놀이</h1>
+                <h1 class="text-base sm:text-lg font-bold font-traditional tracking-wide whitespace-nowrap">바람 윷놀이</h1>
                 <span id="rulesetBadge" class="px-1.5 py-0.5 rounded-full bg-[#5b3e26] border border-[#8c6239] text-[10px] font-bold whitespace-nowrap"></span>
             </div>
             <div class="flex items-center gap-1.5">
@@ -95,7 +97,7 @@
             <!-- 윷놀이판 바로 아래: 좌측(상단 게이지 바 + 하단 보유한 윷 패), 우측(윷 던지기 버튼) -->
             <div class="w-full max-w-[420px] grid grid-cols-[1.35fr_1fr] grid-rows-2 gap-2 items-stretch">
                 <!-- 좌측 상단: 파워 게이지 바 -->
-                <div class="relative px-3 py-2 rounded-xl bg-[#fbf5ea]/95 border border-[#cbb694] shadow-xs flex items-center">
+                <div class="relative px-3 py-2 rounded-xl bg-[#fbf5ea]/95 px-card border border-[#cbb694] shadow-xs flex items-center">
                     <!-- 게이지 위에 작게 표기되는 Good / Bad 판정 라벨 -->
                     <span id="gaugeFeedbackLabel" class="hidden absolute -top-2.5 right-3 px-1.5 py-0.2 rounded text-[10px] font-black tracking-tight shadow-xs pointer-events-none select-none"></span>
                     <span id="gaugeOriginalNote" class="hidden text-[11px] font-bold text-[#6b533e] leading-tight">전통 규칙 · 버튼을 눌러 바로 던져요</span>
@@ -122,7 +124,7 @@
                 </button>
 
                 <!-- 좌측 하단: 보유한 윷 패 -->
-                <div id="pendingMovesBar" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-[#fbf5ea]/90 border border-[#cbb694] shadow-xs flex items-center justify-between gap-1.5">
+                <div id="pendingMovesBar" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-[#fbf5ea]/90 px-card border border-[#cbb694] shadow-xs flex items-center justify-between gap-1.5">
                     <div id="pendingMovesContainer" class="w-full flex flex-wrap items-center justify-start gap-1">
                         <span class="text-[11px] text-[#8c735b]">없음</span>
                     </div>
@@ -182,10 +184,10 @@
         </div>
     </div>
 
-    <div id="modeModal" style="background:#f3ead8" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div id="modeModal" style="background:#dcbb7c" class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="bg-[#fbf5ea] max-w-md w-full rounded-2xl p-5 sm:p-6 shadow-2xl border-2 border-[#8c6239] text-center max-h-[92vh] overflow-y-auto">
-            <div class="text-3xl mb-1">🎲</div>
-            <h2 class="text-2xl font-bold font-traditional text-[#2b211b] mb-1">청사 윷놀이</h2>
+            
+            <h2 class="text-2xl font-bold font-traditional text-[#2b211b] mb-1">바람 윷놀이</h2>
             <p class="text-xs text-[#6b533e] mb-3">게임 방식을 선택해주세요</p>
 
             <div class="flex gap-1.5 mb-4">

@@ -334,33 +334,99 @@ function rollYutSticks(options = {}) {
             const flyX = (dx * 0.45 + perpX * dirSign * 0.85) * 135;
             const flyY = (dy * 0.45 + perpY * dirSign * 0.85) * 135;
 
-            const koGroup = createEl('g', {});
-            drawPiece(koGroup, oppMeta, 0, 0, 17, count, '#ffffff', 2.5);
-            svg.appendChild(koGroup);
+            // 업힌 말(2개 이상)은 둘로 갈라져 서로 반대 방향으로 날아갑니다.
+            const koSigns = count >= 2 ? [1, -1] : [1];
+            const kos = koSigns.map((sg) => {
+                const gk = createEl('g', {});
+                drawPiece(gk, oppMeta, 0, 0, 17, 1, '#ffffff', 2.5);
+                gk.setAttribute('transform', `translate(${node.x}, ${node.y})`);
+                svg.appendChild(gk);
+                return { g: gk, sg };
+            });
+            const prevOverflow = svg.style.overflow;
+            svg.style.overflow = 'visible';
 
-            const duration = 560;
-            const startTime = performance.now();
+            // 공격하는 말: 날아차기 연출 (실제 말은 잠시 숨김)
+            const atkMeta = getTeamMeta(attackerTeam);
+            const hidden = [];
+            svg.querySelectorAll('.board-piece-node').forEach(el => {
+                if (Number(el.getAttribute('data-pos')) === pos && Number(el.getAttribute('data-team')) === attackerTeam) {
+                    el.style.opacity = '0';
+                    hidden.push(el);
+                }
+            });
+            const atkG = createEl('g', {});
+            drawPiece(atkG, atkMeta, 0, 0, 17, 1, '#ffffff', 2.5);
+            svg.appendChild(atkG);
+            const fxG = createEl('g', {});
+            svg.appendChild(fxG);
 
-            function step(now) {
-                const t = Math.min(1, (now - startTime) / duration);
-                const easeOut = 1 - Math.pow(1 - t, 2.2);
-                const curX = node.x + flyX * easeOut;
-                const curY = node.y + flyY * easeOut - Math.sin(t * Math.PI) * 24;
-                const rotDeg = t * 540 * dirSign;
-                const scale = 1 - t * 0.45;
-                const opacity = 1 - Math.pow(t, 1.5);
+            const KICK_MS = 260, FLY_MS = 900;
+            const t0 = performance.now();
+            let impacted = false;
 
-                koGroup.setAttribute('transform', `translate(${curX.toFixed(1)}, ${curY.toFixed(1)}) rotate(${rotDeg.toFixed(0)}) scale(${scale.toFixed(3)})`);
-                koGroup.style.opacity = opacity.toFixed(2);
-
+            function frame(now) {
+                const el = now - t0;
+                // 1) 날아차기
+                if (el < KICK_MS + 140) {
+                    const k = Math.min(1, el / KICK_MS);
+                    const ease = k * k;
+                    const sx = node.x - dx * 70 + perpX * 10, sy = node.y - dy * 70 - 34;
+                    const ax = sx + (node.x - dx * 14 - sx) * ease;
+                    const ay = sy + (node.y - 6 - sy) * ease - Math.sin(k * Math.PI) * 14;
+                    const tilt = (dx >= 0 ? 1 : -1) * (-65 * k);
+                    atkG.setAttribute('transform', `translate(${ax.toFixed(1)}, ${ay.toFixed(1)}) rotate(${tilt.toFixed(0)})`);
+                    // 남는 잔상
+                    if (k < 1 && Math.random() < 0.7) {
+                        const tr = createEl('rect', { x: ax - 3, y: ay, width: 6, height: 6, fill: '#fff6d0', opacity: '0.8', 'shape-rendering': 'crispEdges' });
+                        fxG.appendChild(tr);
+                        setTimeout(() => tr.remove(), 160);
+                    }
+                    if (k >= 1 && !impacted) {
+                        impacted = true;
+                        // 타격 이펙트
+                        const burst = createEl('g', { transform: `translate(${node.x}, ${node.y - 8})` });
+                        for (let i = 0; i < 8; i++) {
+                            const ang = (i / 8) * Math.PI * 2;
+                            burst.appendChild(createEl('rect', { x: Math.cos(ang) * 16 - 3, y: Math.sin(ang) * 16 - 3, width: 6, height: 6, fill: i % 2 ? '#ffd166' : '#ffffff', stroke: '#2a1608', 'stroke-width': 1, 'shape-rendering': 'crispEdges' }));
+                        }
+                        const tx = createEl('text', { x: 0, y: -26, 'text-anchor': 'middle', 'font-size': '18', 'font-weight': 'bold', fill: '#fff3b0', stroke: '#8a1c14', 'stroke-width': 4, 'paint-order': 'stroke' });
+                        tx.textContent = '퍽!';
+                        burst.appendChild(tx);
+                        fxG.appendChild(burst);
+                        setTimeout(() => burst.remove(), 420);
+                    }
+                    requestAnimationFrame(frame);
+                    return;
+                }
+                // 2) 공격 말 원위치 + 맞은 말 판 밖으로
+                if (atkG.parentNode) {
+                    atkG.remove();
+                    hidden.forEach(h => { h.style.opacity = ''; });
+                }
+                const t = Math.min(1, (el - KICK_MS - 140) / FLY_MS);
+                const e = 1 - Math.pow(1 - t, 1.8);
+                kos.forEach((ko, idx) => {
+                    const s = dirSign * ko.sg;
+                    const farX = (dx * 0.35 + perpX * s * 0.9) * (kos.length > 1 ? 620 : 700);
+                    const farY = (dy * 0.35 + perpY * s * 0.9) * (kos.length > 1 ? 620 : 700) - (idx ? 200 : 100);
+                    const curX = node.x + farX * e;
+                    const curY = node.y + farY * e + 260 * t * t;
+                    const rotDeg = t * (idx ? 760 : 900) * s;
+                    const sc = 1 - t * 0.5;
+                    ko.g.setAttribute('transform', `translate(${curX.toFixed(1)}, ${curY.toFixed(1)}) rotate(${rotDeg.toFixed(0)}) scale(${sc.toFixed(3)})`);
+                    ko.g.style.opacity = (1 - Math.pow(t, 3)).toFixed(2);
+                });
                 if (t < 1) {
-                    requestAnimationFrame(step);
+                    requestAnimationFrame(frame);
                 } else {
-                    koGroup.remove();
+                    kos.forEach(ko => ko.g.remove());
+                    fxG.remove();
+                    svg.style.overflow = prevOverflow;
                     if (onComplete) onComplete();
                 }
             }
-            requestAnimationFrame(step);
+            requestAnimationFrame(frame);
         }
 
         function animateHeavenAscension(nodeId, prevPos, team, count, onComplete) {
@@ -1083,7 +1149,7 @@ function rollYutSticks(options = {}) {
             renderAll();
             if (needsAutoThrow) {
                 // 아직 윷을 한 번도 던지지 않았다면 대신 한 번 던져 줍니다.
-                addLog(`🎲 ${getTeamMeta(team).name}이(가) 윷을 던지지 않아 대신 던집니다.`);
+                addLog(`${getTeamMeta(team).name}이(가) 윷을 던지지 않아 대신 던집니다.`);
                 const autoThrow = () => {
                     if (!state.autoPlaying || state.gameOver) return;
                     if (deferIfPaused(autoThrow)) return;
