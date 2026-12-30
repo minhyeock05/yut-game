@@ -780,6 +780,8 @@
             state.lastAction = null;
             state.lastProcessedActionId = null;
             state.rev = 0;
+            if (typeof cancelOrderDraw === 'function') cancelOrderDraw();
+            state.turnOrder = Array.from({ length: resolvedPlayerCount }, (_, i) => i);
             state.currentTurn = 0;
             state.throwsLeft = 1;
             state.pendingMoves = [];
@@ -815,6 +817,7 @@
             addLog(`${modeLabel} 대국이 시작되었습니다.`);
             resetTurnTimer();
             renderAll();
+            if (mode === 'ai' && typeof beginOrderDraw === 'function') beginOrderDraw();
         }
 
         function teamLabelForRank(t) {

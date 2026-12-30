@@ -45,9 +45,13 @@ function rollYutSticks(options = {}) {
 
         function switchTurn() {
             state.autoPlaying = false;
-            let nextTurn = (state.currentTurn + 1) % state.playerCount;
-            for (let guard = 0; guard < state.playerCount && Array.isArray(state.finished) && state.finished.includes(nextTurn); guard++) {
-                nextTurn = (nextTurn + 1) % state.playerCount; // 이미 완주한 팀은 건너뜀
+            const order = (Array.isArray(state.turnOrder) && state.turnOrder.length === state.playerCount)
+                ? state.turnOrder : Array.from({ length: state.playerCount }, (_, i) => i);
+            let idx = order.indexOf(state.currentTurn);
+            let nextTurn = order[(idx + 1) % order.length];
+            for (let guard = 0; guard < order.length && Array.isArray(state.finished) && state.finished.includes(nextTurn); guard++) {
+                idx = order.indexOf(nextTurn);
+                nextTurn = order[(idx + 1) % order.length]; // 이미 완주한 팀은 건너뜀
             }
             state.currentTurn = nextTurn;
             resetTurnTimer();
@@ -203,7 +207,7 @@ function rollYutSticks(options = {}) {
                 const isBackdo = outcome.code === 'BACKDO';
 
                 const resultBadge = document.createElement('div');
-                resultBadge.className = `px-5 py-2.5 rounded-2xl border-2 shadow-2xl flex flex-col items-center justify-center transition-all duration-300 opacity-0 scale-75 ${
+                resultBadge.className = `absolute px-5 py-2.5 rounded-2xl border-2 shadow-2xl flex flex-col items-center justify-center transition-all duration-300 opacity-0 z-30 ${
                     isKkwang
                         ? 'bg-[#fee2e2]/95 border-[#991b1b] text-[#991b1b]'
                         : (isYutOrMo
@@ -212,7 +216,10 @@ function rollYutSticks(options = {}) {
                                 ? 'bg-[#eff6ff]/95 border-[#1e4e79] text-[#1e4e79]'
                                 : 'bg-[#fbf5ea]/95 border-[#7c5836] text-[#2b211b]'))
                 }`;
-                resultBadge.style.transform = 'translateY(-78px) scale(0.75)';
+                // 결과 글씨는 윷판 위쪽 가장자리에 걸쳐 띄워서 판 위의 칸을 가리지 않게 함
+                resultBadge.style.left = '50%';
+                resultBadge.style.top = '-8px';
+                resultBadge.style.transform = 'translate(-50%, -100%) scale(0.75)';
 
                 resultBadge.innerHTML = `
                     <span class="text-3xl sm:text-4xl font-black font-traditional leading-none">${outcome.name}</span>
@@ -220,10 +227,12 @@ function rollYutSticks(options = {}) {
                 `;
                 overlay.appendChild(resultBadge);
 
+                const badgeDelayMs = Math.max(420, Math.round(rollMs * 0.7));
+                window.lastYutBadgeDelayMs = badgeDelayMs; // 선 정하기가 결과 표시 시점을 맞추는 데 사용
                 setTimeout(() => {
                     resultBadge.style.opacity = '1';
-                    resultBadge.style.transform = 'translateY(-78px) scale(1)';
-                }, Math.max(420, Math.round(rollMs * 0.7)));
+                    resultBadge.style.transform = 'translate(-50%, -100%) scale(1)';
+                }, badgeDelayMs);
             }
 
             boardYutHideTimer = setTimeout(() => {
@@ -970,6 +979,7 @@ function rollYutSticks(options = {}) {
 
         function timerIsRunning() {
             if (state.mode !== 'online') return false;
+            if (typeof orderDrawActive === 'function' && orderDrawActive()) return false;
             if (state.gameOver || state.winPending || state.autoPlaying || state.paused) return false;
             if (typeof strategyActive === 'function' && strategyActive()) return false;
             if (state.timerDeadline === null || state.timerDeadline === undefined) return false;

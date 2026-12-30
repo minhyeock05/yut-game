@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="min-h-screen flex flex-col">
+<div id="orderDrawPanel" class="hidden" style="position:fixed;left:50%;top:46px;transform:translateX(-50%);z-index:35;width:min(94vw,380px);background:#fbf5ea;border:2px solid #8c6239;border-radius:14px;padding:6px 10px;box-shadow:0 10px 30px rgba(40,25,10,.4)"></div>
     <!-- 상단 영역 (헤더 + 온라인 배너) -->
     <div id="topChrome" class="sticky top-0 z-40">
     <header class="w-full bg-[#4a321f] text-[#f9efe0] px-3 py-1 shadow-md border-b-2 border-[#8c6239]">
@@ -406,6 +407,7 @@
     <script src="player.js"></script>
     <script src="yut3d.js"></script>
     <script src="yut.js"></script>
+    <script src="order.js"></script>
     <script src="strategy.js"></script>
     <script src="game.js"></script>
     <script type="module" src="main.js"></script>

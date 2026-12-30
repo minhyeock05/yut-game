@@ -126,6 +126,8 @@
                 turnStartPiecesSnapshot: JSON.stringify(state.turnStartPiecesSnapshot),
                 lastAction: state.lastAction ? JSON.stringify(state.lastAction) : null,
                 rev: state.rev || 0,
+                turnOrder: JSON.stringify(state.turnOrder || []),
+                orderDraw: (state.orderDraw && state.orderDraw.active) ? JSON.stringify(state.orderDraw) : null,
                 ruleset: state.ruleset,
                 nicknames: state.nicknames || ['', '', '', ''],
                 skins: state.skins || [0, 1, 2, 3],
@@ -160,6 +162,12 @@
                 updateRematchUI();
             }
         };
+
+        window.sendOrderThrow = function (opts) {
+            if (roomLink && onlineSession) roomLink.send('ORDER_THROW', { clientKey: onlineSession.clientKey, isNak: Boolean(opts && opts.isNak) });
+        };
+
+        window.isOnlineHost = function () { return Boolean(onlineSession && onlineSession.role === 'host'); };
 
         window.syncOnlineRoomState = async function (extraAction = null) {
             if (state.mode !== 'online') return;
@@ -215,7 +223,7 @@
                     const parsedAction = JSON.parse(data.lastAction);
                     if (parsedAction && parsedAction.id !== state.lastProcessedActionId) {
                         state.lastProcessedActionId = parsedAction.id;
-                        if (!forceApply && (parsedAction.byTeam !== state.myTeam || (parsedAction.outcome && parsedAction.outcome.picks)) && parsedAction.type === 'THROW') {
+                        if (!forceApply && (parsedAction.byTeam !== state.myTeam || (parsedAction.outcome && parsedAction.outcome.picks) || parsedAction.draw) && parsedAction.type === 'THROW') {
                             playWoodSound();
                             triggerBoardYutThrowAnimation(parsedAction.sticks, parsedAction.outcome, parsedAction.byTeam);
                             if (parsedAction.outcome && parsedAction.outcome.picks) {
@@ -240,6 +248,9 @@
                 ? null
                 : Date.now() + data.timerRemainingMs;
             state.pendingMoves = data.pendingMoves ? JSON.parse(data.pendingMoves) : [];
+            try { const to = data.turnOrder ? JSON.parse(data.turnOrder) : null; state.turnOrder = (Array.isArray(to) && to.length === state.playerCount) ? to : Array.from({ length: state.playerCount }, (_, i) => i); } catch (e) { state.turnOrder = Array.from({ length: state.playerCount }, (_, i) => i); }
+            // 선 정하기 진행 상태 (새로고침 복원 시에는 이어가지 않고 건너뜀)
+            try { state.orderDraw = (!forceApply && data.orderDraw) ? JSON.parse(data.orderDraw) : null; } catch (e) { state.orderDraw = null; }
             state.gameOver = Boolean(data.gameOver);
             try { state.finished = data.finished ? JSON.parse(data.finished) : []; } catch (e) { state.finished = []; }
             state.winPending = Boolean(data.winPending);
@@ -734,6 +745,10 @@
                     let seat = null;
                     for (let t = 1; t < playerCount; t++) if (slotOwners[t] === msg.clientKey) seat = t;
                     if (seat !== null && typeof strategySetPick === 'function') strategySetPick(seat, Number(msg.choice), Boolean(msg.ready));
+                } else if (msg.type === 'ORDER_THROW' && msg.clientKey) {
+                    let seat = null;
+                    for (let t = 1; t < playerCount; t++) if (slotOwners[t] === msg.clientKey) seat = t;
+                    if (seat !== null && typeof orderDrawReceive === 'function') orderDrawReceive(seat, { isNak: Boolean(msg.isNak) });
                 } else if (msg.type === 'REMATCH' && msg.clientKey) {
                     let seat = null;
                     for (let t = 1; t < playerCount; t++) if (slotOwners[t] === msg.clientKey) seat = t;
@@ -765,7 +780,8 @@
                     resetTurnTimer();
                     refreshNameUI();
                     persistOnlineSession();
-                    window.syncOnlineRoomState();
+                    // 선 정하기: 각 팀이 윷을 던져 차례 순서를 정한 뒤 시작 (진행 중에 방 전체에 동기화)
+                    if (!(typeof beginOrderDraw === 'function' && beginOrderDraw())) window.syncOnlineRoomState();
                 } else {
                     renderLobby();
                     persistOnlineSession();
@@ -803,7 +819,7 @@
                     resetTurnTimer();
                     renderAll();
                     link.send('REMATCH_STATUS', { votes: [] });
-                    window.syncOnlineRoomState();
+                    if (!(typeof beginOrderDraw === 'function' && beginOrderDraw())) window.syncOnlineRoomState();
                 } else {
                     link.send('REMATCH_STATUS', { votes: rematchState.votes.slice() });
                     updateRematchUI();

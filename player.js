@@ -130,6 +130,8 @@
             winPending: false,
             lastSticks: [true, false, false, false],
             pieces: [[], [], [], []],
+            turnOrder: [0, 1, 2, 3], // 차례 순서 (선 정하기 결과)
+            orderDraw: null,         // 선 정하기 진행 상태
             ruleset: 'variant',
             rules: RULESETS.variant,
             turnStartPiecesSnapshot: null,
@@ -152,6 +154,7 @@
 
         function canLocalUserAct() {
             if (state.isAnimating || state.gameOver || state.winPending || state.autoPlaying || state.lobbyOpen || state.paused) return false;
+            if (typeof orderDrawActive === 'function' && orderDrawActive()) return false;
             if (typeof strategyActive === 'function' && strategyActive()) return false;
             if (state.mode === 'ai') return state.currentTurn === 0;
             if (state.mode === 'online') return state.currentTurn === state.myTeam;
@@ -335,15 +338,26 @@
 
         function startGaugeCharge(e) {
             if (e && e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
-            if (state.isAnimating || state.gameOver || state.winPending || state.throwsLeft <= 0) return;
-            if (!canLocalUserAct()) return;
-            if (gaugeState.charging) return;
+            const drawing = typeof orderDrawActive === 'function' && orderDrawActive();
+            if (drawing) {
+                // 선 정하기: 내 차례일 때만 던질 수 있음
+                if (gaugeState.charging || !orderDrawLocalCanThrow()) return;
+                if (!orderDrawUsesGauge()) {
+                    ensureAudio();
+                    orderDrawSubmit({ isNak: false });
+                    return;
+                }
+            } else {
+                if (state.isAnimating || state.gameOver || state.winPending || state.throwsLeft <= 0) return;
+                if (!canLocalUserAct()) return;
+                if (gaugeState.charging) return;
 
-            // 전통 규칙: 게이지 없이 버튼을 누르면 바로 던짐
-            if (!state.rules.gauge) {
-                ensureAudio();
-                performThrow({ isNak: false });
-                return;
+                // 전통 규칙: 게이지 없이 버튼을 누르면 바로 던짐
+                if (!state.rules.gauge) {
+                    ensureAudio();
+                    performThrow({ isNak: false });
+                    return;
+                }
             }
 
             ensureAudio();
@@ -388,7 +402,8 @@
 
             updateGaugeVisual(stoppedVal);
             showGaugeFeedback(inSafeZone);
-            performThrow({ isNak });
+            if (typeof orderDrawActive === 'function' && orderDrawActive()) orderDrawSubmit({ isNak });
+            else performThrow({ isNak });
         }
 
         function cancelGaugeCharge() {

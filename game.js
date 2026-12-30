@@ -76,6 +76,7 @@
             renderBoardCorners();
             renderControls();
             updatePauseUI();
+            if (typeof renderOrderDraw === 'function') renderOrderDraw();
         }
 
         /* ----- 일시정지 -----
@@ -163,7 +164,19 @@
 
             const baseBtnLayout = 'row-span-2 w-full h-full px-3 py-2.5 rounded-xl font-extrabold text-sm sm:text-base flex items-center justify-center text-center leading-snug select-none';
 
-            if (state.gameOver) {
+            if (typeof orderDrawActive === 'function' && orderDrawActive()) {
+                const d = state.orderDraw;
+                if (orderDrawLocalCanThrow()) {
+                    const wm = getTeamMeta(d.waitTeam);
+                    throwBtn.disabled = false;
+                    throwBtn.innerHTML = `<span class="pointer-events-none select-none">${escapeHtml(wm.name)} 윷 던지기!</span>`;
+                    throwBtn.className = `${baseBtnLayout} text-white shadow-lg border-b-4 transition cursor-pointer touch-none ${wm.bgClass} ${wm.hoverClass} ${wm.borderClass}`;
+                } else {
+                    throwBtn.disabled = true;
+                    throwBtn.innerHTML = '<span class="pointer-events-none select-none">🎲 순서 정하는 중...</span>';
+                    throwBtn.className = `${baseBtnLayout} text-[#8c735b] bg-[#efe4cc] border-2 border-dashed border-[#bfa47a] cursor-not-allowed`;
+                }
+            } else if (state.gameOver) {
                 throwBtn.disabled = true;
                 throwBtn.innerHTML = '<span class="pointer-events-none select-none">게임 종료</span>';
                 throwBtn.className = `${baseBtnLayout} text-white/70 bg-stone-400 cursor-not-allowed`;
