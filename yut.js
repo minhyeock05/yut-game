@@ -248,7 +248,7 @@ function rollYutSticks(options = {}) {
         /* ==========================================================================
            6. 말 이동 실행, 잡기, 업기, 완주 및 특수 칸 연출
            ========================================================================== */
-        function animatePiecePath(group, team, onComplete, holdMover = false) {
+        function animatePiecePath(group, team, onComplete, holdMover = false, captureAt = null) {
             const path = group.dest.path || [];
             if (path.length <= 1) {
                 onComplete();
@@ -275,6 +275,18 @@ function rollYutSticks(options = {}) {
             const stepDuration = 150;
 
             function hopToNext() {
+                // 잡는 이동: 도착 칸 바로 한 칸 전에서 멈추고 공격 모션 → 그 뒤 도착
+                if (captureAt && stepIdx === path.length - 2) {
+                    const cap = captureAt;
+                    captureAt = null;
+                    const stand = BOARD_NODES[path[stepIdx]];
+                    mover.setAttribute('transform', `translate(${stand.x}, ${stand.y})`);
+                    animateCapturedPieceKnockout(path[path.length - 1], path[stepIdx], cap.oppTeam, cap.count, team, () => {
+                        mover.remove();
+                        onComplete();
+                    }, { mover });
+                    return;
+                }
                 if (stepIdx >= path.length - 1) {
                     if (holdMover) {
                         // 최종 상태가 화면에 반영될 때까지 도착한 말을 그대로 남겨 둠 (깜빡임 방지)
@@ -311,7 +323,7 @@ function rollYutSticks(options = {}) {
             hopToNext();
         }
 
-        function animateCapturedPieceKnockout(pos, prevPos, oppTeam, count, attackerTeam, onComplete) {
+        function animateCapturedPieceKnockout(pos, prevPos, oppTeam, count, attackerTeam, onComplete, opts) {
             const svg = document.getElementById('yutBoardSvg');
             const node = BOARD_NODES[pos];
             if (!svg || !node) {
@@ -349,77 +361,201 @@ function rollYutSticks(options = {}) {
             // 공격하는 말: 날아차기 연출 (실제 말은 잠시 숨김)
             const atkMeta = getTeamMeta(attackerTeam);
             const hidden = [];
+            const preMove = !!(opts && opts.mover);
             svg.querySelectorAll('.board-piece-node').forEach(el => {
-                if (Number(el.getAttribute('data-pos')) === pos && Number(el.getAttribute('data-team')) === attackerTeam) {
+                if (preMove) {
+                    // 이동 전 공격: 맞는 말의 원래 그림만 숨깁니다(날아가는 그림이 대신 그려짐).
+                    if (Number(el.getAttribute('data-pos')) === pos && Number(el.getAttribute('data-team')) === oppTeam) el.style.opacity = '0';
+                } else if (Number(el.getAttribute('data-pos')) === pos && Number(el.getAttribute('data-team')) === attackerTeam) {
                     el.style.opacity = '0';
                     hidden.push(el);
                 }
             });
-            const atkG = createEl('g', {});
-            drawPiece(atkG, atkMeta, 0, 0, 17, 1, '#ffffff', 2.5);
-            svg.appendChild(atkG);
+            let atkG;
+            if (preMove) {
+                atkG = opts.mover;
+            } else {
+                atkG = createEl('g', {});
+                drawPiece(atkG, atkMeta, 0, 0, 17, 1, '#ffffff', 2.5);
+                svg.appendChild(atkG);
+            }
             const fxG = createEl('g', {});
             svg.appendChild(fxG);
 
-            const KICK_MS = 260, FLY_MS = 900;
+            // 직업별 공격 연출: 0 전사(베기) · 1 도적(표창) · 2 주술사(마법) · 3 도사(바람)
+            const cls = (((atkMeta.skin | 0) % 4) + 4) % 4;
+            const IMP = [340, 440, 520, 520][cls];       // 타격 시점
+            const PH = [440, 560, 640, 640][cls];         // 공격 단계 길이
+            const FLY_MS = cls === 3 ? 1150 : 900;
             const t0 = performance.now();
             let impacted = false;
+            const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+            const bx = prevNode ? prevNode.x : node.x - dx * 66, by = (prevNode ? prevNode.y : node.y - dy * 66) - 4;     // 한 칸 떨어진 곳(직전 칸)에서 공격 모션
+            const mk = (n, a2) => createEl(n, a2);
+            const later = (el2, ms) => setTimeout(() => el2.remove(), ms);
+            const STAR = '0,-9 2.5,-2.5 9,0 2.5,2.5 0,9 -2.5,2.5 -9,0 -2.5,-2.5';
+            const px = (x, y2, s, col) => mk('rect', { x: x - s / 2, y: y2 - s / 2, width: s, height: s, fill: col, stroke: '#2a1608', 'stroke-width': 1, 'shape-rendering': 'crispEdges' });
+            const sparks = (colA, colB, n, rad) => {
+                const gs = mk('g', { transform: `translate(${node.x}, ${node.y - 8})` });
+                for (let i = 0; i < n; i++) {
+                    const an = (i / n) * Math.PI * 2;
+                    gs.appendChild(px(Math.cos(an) * rad, Math.sin(an) * rad, 6, i % 2 ? colA : colB));
+                }
+                fxG.appendChild(gs);
+                later(gs, 380);
+            };
+            const word = (txt, fill, stroke) => {
+                const tx = mk('text', { x: node.x, y: node.y - 38, 'text-anchor': 'middle', 'font-size': '18', 'font-weight': 'bold', fill, stroke, 'stroke-width': 4, 'paint-order': 'stroke' });
+                tx.textContent = txt;
+                fxG.appendChild(tx);
+                later(tx, 480);
+            };
+            // 연출용 도구 (필요한 직업에서만 생성)
+            let magicCircle = null, orb = null, orbTrail = [], stars = [], gust = [], whirl = null;
+            if (cls === 1) {
+                for (let i = 0; i < 3; i++) { const s = mk('polygon', { points: STAR, fill: '#d7dde4', stroke: '#2a1608', 'stroke-width': 1.6, opacity: '0' }); fxG.appendChild(s); stars.push(s); }
+            }
+            if (cls === 2) {
+                magicCircle = mk('g', { opacity: '0' });
+                magicCircle.appendChild(mk('circle', { r: 26, fill: 'rgba(170,110,255,0.18)', stroke: '#c9a0ff', 'stroke-width': 3 }));
+                magicCircle.appendChild(mk('rect', { x: -17, y: -17, width: 34, height: 34, fill: 'none', stroke: '#e8d4ff', 'stroke-width': 2.5, 'shape-rendering': 'crispEdges' }));
+                const r2 = mk('rect', { x: -17, y: -17, width: 34, height: 34, fill: 'none', stroke: '#e8d4ff', 'stroke-width': 2.5, 'shape-rendering': 'crispEdges', transform: 'rotate(45)' });
+                magicCircle.appendChild(r2);
+                fxG.appendChild(magicCircle);
+                orb = mk('g', { opacity: '0' });
+                orb.appendChild(mk('circle', { r: 9, fill: '#ff9d3d', stroke: '#2a1608', 'stroke-width': 2 }));
+                orb.appendChild(mk('circle', { r: 4, fill: '#fff1b0' }));
+                fxG.appendChild(orb);
+            }
+            if (cls === 3) {
+                for (let i = 0; i < 4; i++) {
+                    const gp = mk('path', { d: 'M0 0 q 16 -12 32 0 t 32 0', fill: 'none', stroke: '#e6fbff', 'stroke-width': 3.5, 'stroke-linecap': 'round', opacity: '0' });
+                    fxG.appendChild(gp); gust.push(gp);
+                }
+                whirl = mk('g', { opacity: '0' });
+                [[0, 30, 8], [-2, 22, 12], [2, 14, 16], [0, 6, 20]].forEach(([ox, oy, w]) => {
+                    whirl.appendChild(mk('ellipse', { cx: ox, cy: -oy, rx: w, ry: 5, fill: 'none', stroke: '#e6fbff', 'stroke-width': 3 }));
+                });
+                fxG.appendChild(whirl);
+            }
 
             function frame(now) {
                 const el = now - t0;
-                // 1) 날아차기
-                if (el < KICK_MS + 140) {
-                    const k = Math.min(1, el / KICK_MS);
-                    const ease = k * k;
-                    const sx = node.x - dx * 70 + perpX * 10, sy = node.y - dy * 70 - 34;
-                    const ax = sx + (node.x - dx * 14 - sx) * ease;
-                    const ay = sy + (node.y - 6 - sy) * ease - Math.sin(k * Math.PI) * 14;
-                    const tilt = (dx >= 0 ? 1 : -1) * (-65 * k);
-                    atkG.setAttribute('transform', `translate(${ax.toFixed(1)}, ${ay.toFixed(1)}) rotate(${tilt.toFixed(0)})`);
-                    // 남는 잔상
-                    if (k < 1 && Math.random() < 0.7) {
-                        const tr = createEl('rect', { x: ax - 3, y: ay, width: 6, height: 6, fill: '#fff6d0', opacity: '0.8', 'shape-rendering': 'crispEdges' });
-                        fxG.appendChild(tr);
-                        setTimeout(() => tr.remove(), 160);
-                    }
-                    if (k >= 1 && !impacted) {
-                        impacted = true;
-                        // 타격 이펙트
-                        const burst = createEl('g', { transform: `translate(${node.x}, ${node.y - 8})` });
-                        for (let i = 0; i < 8; i++) {
-                            const ang = (i / 8) * Math.PI * 2;
-                            burst.appendChild(createEl('rect', { x: Math.cos(ang) * 16 - 3, y: Math.sin(ang) * 16 - 3, width: 6, height: 6, fill: i % 2 ? '#ffd166' : '#ffffff', stroke: '#2a1608', 'stroke-width': 1, 'shape-rendering': 'crispEdges' }));
+                if (el < PH) {
+                    let ax, ay, rot = 0;
+                    // 모든 직업 공통: 한 칸 떨어진 곳에서 모션 → 끝나면 목적지 칸으로 이동
+                    ax = bx; ay = by + Math.sin(el / 90) * 1.5;
+                    if (cls === 0) {
+                        // 전사: 칼을 치켜들었다가 크게 베기
+                        const k = Math.min(1, el / IMP);
+                        rot = k < 0.55 ? -22 * (k / 0.55) : -22 + 52 * ((k - 0.55) / 0.45);
+                        if (k >= 1 && !impacted) {
+
+                            impacted = true;
+                            const sl = mk('g', { transform: `translate(${node.x}, ${node.y - 6}) rotate(${ang - 90})` });
+                            sl.appendChild(mk('path', { d: 'M -30 -26 Q 6 -8 30 26', fill: 'none', stroke: '#2a1608', 'stroke-width': 11, 'stroke-linecap': 'round' }));
+                            sl.appendChild(mk('path', { d: 'M -30 -26 Q 6 -8 30 26', fill: 'none', stroke: '#ffffff', 'stroke-width': 7, 'stroke-linecap': 'round' }));
+                            sl.appendChild(mk('path', { d: 'M -22 -24 Q 8 -6 26 20', fill: 'none', stroke: '#9fe3ff', 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
+                            fxG.appendChild(sl); later(sl, 320);
+                            sparks('#ffd166', '#ffffff', 8, 16);
+                            word('싹둑!', '#fff3b0', '#8a1c14');
                         }
-                        const tx = createEl('text', { x: 0, y: -26, 'text-anchor': 'middle', 'font-size': '18', 'font-weight': 'bold', fill: '#fff3b0', stroke: '#8a1c14', 'stroke-width': 4, 'paint-order': 'stroke' });
-                        tx.textContent = '퍽!';
-                        burst.appendChild(tx);
-                        fxG.appendChild(burst);
-                        setTimeout(() => burst.remove(), 420);
+                    } else {
+                        if (cls === 1) {
+                            stars.forEach((s, i) => {
+                                const ls = i * 80, k = (el - ls) / 260;
+                                if (k < 0 || k > 1) { s.setAttribute('opacity', '0'); return; }
+                                const off = (i - 1) * 9;
+                                const sx2 = bx + perpX * off + (node.x + perpX * off * 0.3 - bx - perpX * off) * k;
+                                const sy2 = by + perpY * off + (node.y - 8 + perpY * off * 0.3 - by - perpY * off) * k;
+                                s.setAttribute('opacity', '1');
+                                s.setAttribute('transform', `translate(${sx2.toFixed(1)}, ${sy2.toFixed(1)}) rotate(${(el * 1.4).toFixed(0)})`);
+                            });
+                            if (el >= IMP && !impacted) {
+                                impacted = true; stars.forEach(s => s.setAttribute('opacity', '0'));
+                                sparks('#ffffff', '#cfd6dd', 6, 14);
+                                word('슉! 퍽!', '#e6f4ff', '#26425e');
+                            }
+                        } else if (cls === 2) {
+                            const k1 = Math.min(1, el / 260);
+                            magicCircle.setAttribute('opacity', el < IMP ? '1' : '0');
+                            magicCircle.setAttribute('transform', `translate(${node.x}, ${node.y - 4}) rotate(${(el * 0.35).toFixed(0)}) scale(${(0.4 + 0.6 * k1).toFixed(2)})`);
+                            if (el > 200 && el < IMP) {
+                                const k = (el - 200) / (IMP - 200);
+                                const ox = bx + (node.x - bx) * k, oy = by - 10 + (node.y - 10 - by + 10) * k;
+                                orb.setAttribute('opacity', '1');
+                                orb.setAttribute('transform', `translate(${ox.toFixed(1)}, ${oy.toFixed(1)})`);
+                                if (Math.random() < 0.8) { const tr = px(ox, oy, 6, Math.random() < 0.5 ? '#ffb347' : '#c9a0ff'); fxG.appendChild(tr); later(tr, 220); }
+                            }
+                            if (el >= IMP && !impacted) {
+                                impacted = true; orb.setAttribute('opacity', '0');
+                                sparks('#ff9d3d', '#c9a0ff', 12, 20);
+                                const ring = mk('circle', { cx: node.x, cy: node.y - 8, r: 12, fill: 'none', stroke: '#ffd9a0', 'stroke-width': 5 });
+                                fxG.appendChild(ring);
+                                let rr2 = 12; const grow = setInterval(() => { rr2 += 4; ring.setAttribute('r', rr2); ring.setAttribute('opacity', Math.max(0, 1 - (rr2 - 12) / 36)); if (rr2 > 48) { clearInterval(grow); ring.remove(); } }, 30);
+                                word('콰쾅!', '#ffe9a8', '#5a1a7a');
+                            }
+                        } else {
+                            gust.forEach((gp, i) => {
+                                const k = ((el - i * 70) / 380);
+                                if (k < 0 || k > 1) { gp.setAttribute('opacity', '0'); return; }
+                                const gx = bx + (node.x - bx) * k + perpX * (i - 1.5) * 8, gy = by + (node.y - 8 - by) * k + perpY * (i - 1.5) * 8;
+                                gp.setAttribute('opacity', (1 - k * 0.4).toFixed(2));
+                                gp.setAttribute('transform', `translate(${(gx - 22).toFixed(1)}, ${gy.toFixed(1)}) rotate(${ang.toFixed(0)}, 22, 0)`);
+                            });
+                            if (el >= IMP - 60) {
+                                whirl.setAttribute('opacity', '1');
+                                const wk = Math.min(1, (el - IMP + 60) / 200);
+                                whirl.setAttribute('transform', `translate(${node.x}, ${node.y + 4}) scale(${(wk * (1 + Math.sin(el / 40) * 0.08)).toFixed(2)}, 1)`);
+                            }
+                            if (el >= IMP && !impacted) { impacted = true; word('휘이잉~', '#e6fbff', '#26566e'); }
+                        }
                     }
+                    atkG.setAttribute('transform', `translate(${ax.toFixed(1)}, ${ay.toFixed(1)}) rotate(${rot.toFixed(0)})`);
                     requestAnimationFrame(frame);
                     return;
                 }
-                // 2) 공격 말 원위치 + 맞은 말 판 밖으로
-                if (atkG.parentNode) {
-                    atkG.remove();
-                    hidden.forEach(h => { h.style.opacity = ''; });
-                }
-                const t = Math.min(1, (el - KICK_MS - 140) / FLY_MS);
+                // 2) 공격 말 원위치 + 맞은 말 날아감
+                if (magicCircle && magicCircle.parentNode) magicCircle.remove();
+                if (orb && orb.parentNode) orb.remove();
+                // 효과가 다 끝나고 바로 목적지 칸으로 이동
+                const GS = PH + FLY_MS, GD = 380;
+                const gl = Math.max(0, Math.min(1, (el - GS) / GD));
+                atkG.setAttribute('transform', `translate(${(bx + (node.x - bx) * gl).toFixed(1)}, ${(by + (node.y - by) * gl - Math.sin(gl * Math.PI) * 10 + (gl === 0 ? Math.sin(el / 90) * 1.5 : 0)).toFixed(1)})`);
+                const t = Math.min(1, (el - PH) / FLY_MS);
                 const e = 1 - Math.pow(1 - t, 1.8);
+                if (whirl) {
+                    whirl.setAttribute('opacity', t < 0.5 ? '1' : '0');
+                    whirl.setAttribute('transform', `translate(${node.x}, ${node.y + 4 - t * 60}) scale(${(1 + t).toFixed(2)}, 1)`);
+                }
                 kos.forEach((ko, idx) => {
                     const s = dirSign * ko.sg;
-                    const farX = (dx * 0.35 + perpX * s * 0.9) * (kos.length > 1 ? 620 : 700);
-                    const farY = (dy * 0.35 + perpY * s * 0.9) * (kos.length > 1 ? 620 : 700) - (idx ? 200 : 100);
-                    const curX = node.x + farX * e;
-                    const curY = node.y + farY * e + 260 * t * t;
-                    const rotDeg = t * (idx ? 760 : 900) * s;
+                    const dist = kos.length > 1 ? 620 : 700;
+                    let curX, curY, rotDeg;
+                    if (cls === 3) {
+                        // 도사: 회오리에 휘말려 빙글빙글 떠올라 날아감
+                        const a2 = t * Math.PI * 5 * s + idx * Math.PI;
+                        const rad = 70 * Math.min(1, t * 2.2) + 520 * Math.pow(t, 2.4);
+                        curX = node.x + Math.cos(a2) * rad * 0.8 + perpX * s * 260 * t * t;
+                        curY = node.y - 130 * Math.min(1, t * 2.5) + Math.sin(a2) * rad * 0.35 - 160 * t * t;
+                        rotDeg = t * 1500 * s;
+                    } else {
+                        const rise = cls === 2 ? 190 : (idx ? 200 : 100);
+                        const farX = (dx * 0.35 + perpX * s * 0.9) * dist;
+                        const farY = (dy * 0.35 + perpY * s * 0.9) * dist - rise;
+                        curX = node.x + farX * e;
+                        curY = node.y + farY * e + 260 * t * t;
+                        rotDeg = t * (idx ? 760 : 900) * s;
+                    }
                     const sc = 1 - t * 0.5;
                     ko.g.setAttribute('transform', `translate(${curX.toFixed(1)}, ${curY.toFixed(1)}) rotate(${rotDeg.toFixed(0)}) scale(${sc.toFixed(3)})`);
                     ko.g.style.opacity = (1 - Math.pow(t, 3)).toFixed(2);
                 });
-                if (t < 1) {
+                if (el < GS + GD) {
                     requestAnimationFrame(frame);
                 } else {
+                    atkG.remove();
+                    hidden.forEach(h => { h.style.opacity = ''; });
                     kos.forEach(ko => ko.g.remove());
                     fxG.remove();
                     svg.style.overflow = prevOverflow;
@@ -757,6 +893,21 @@ function rollYutSticks(options = {}) {
                 });
             }
 
+            // 상대 말을 잡는 이동이면, 도착 한 칸 전에서 공격 모션을 먼저 보여 줍니다.
+            let captureAt = null;
+            {
+                const dp = group.dest.pos;
+                const pth = group.dest.path || [];
+                if (pth.length >= 2 && group.dest.status !== 'goal' && dp !== null && dp !== undefined && dp !== HEAVEN_NODE && dp !== HELL_NODE && CHURAK_MAP[dp] === undefined) {
+                    for (let t = 0; t < state.playerCount; t++) {
+                        if (t === team) continue;
+                        const n = state.pieces[t].filter(p => p.status === 'board' && p.pos === dp).length;
+                        if (n > 0) { captureAt = { oppTeam: t, count: n }; break; }
+                    }
+                }
+            }
+            const preCaptured = !!captureAt;
+
             animatePiecePath(group, team, () => {
                 let capturedCount = 0;
 
@@ -883,7 +1034,7 @@ function rollYutSticks(options = {}) {
                                 window.syncOnlineRoomState({ type: 'MOVE', byTeam: team, knockout: knockoutInfo });
                             }
                             if (knockoutInfo) {
-                                animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
+                                if (!preCaptured) animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
                             }
                             showWinModal();
                             return;
@@ -892,7 +1043,7 @@ function rollYutSticks(options = {}) {
                         if (state.throwsLeft === 0 && !hasAnyValidMove(team)) {
                             renderAll();
                             if (knockoutInfo) {
-                                animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
+                                if (!preCaptured) animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
                                 // 곧바로 차례가 넘어가며 동기화되므로, 잡기 연출 정보를 그 동기화에 함께 실어 보냅니다.
                                 if (state.mode === 'online') {
                                     state.lastAction = { type: 'MOVE', byTeam: team, knockout: knockoutInfo, id: `${Date.now()}_${Math.random()}` };
@@ -912,7 +1063,7 @@ function rollYutSticks(options = {}) {
                             window.syncOnlineRoomState({ type: 'MOVE', byTeam: team, knockout: knockoutInfo });
                         }
                         if (knockoutInfo) {
-                            animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
+                            if (!preCaptured) animateCapturedPieceKnockout(knockoutInfo.pos, knockoutInfo.prevPos, knockoutInfo.oppTeam, knockoutInfo.count, team);
                         }
 
                         if (state.mode === 'ai' && team === 1 && !state.gameOver) {
@@ -954,7 +1105,7 @@ function rollYutSticks(options = {}) {
                 if (group.dest.status === 'goal') {
                     finishSpecialOutcome();
                 }
-            });
+            }, false, captureAt);
         }
 
         function finishSpecialOutcome() {
