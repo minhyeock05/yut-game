@@ -71,8 +71,12 @@
         let HELL_NODE = 18;
 
         function applyRuleset(key) {
-            const rules = RULESETS[key] || RULESETS.variant;
-            state.ruleset = rules.key;
+            // 규칙 키 뒤에 '@2~4'가 붙으면 팀당 말 개수입니다. (예: variant@3) 전략 윷놀이는 2개 고정.
+            const parts = String(key || '').split('@');
+            const rules = RULESETS[parts[0]] || RULESETS.variant;
+            const reqN = Math.min(4, Math.max(2, parseInt(parts[1], 10) || 4));
+            state.pieceCount = rules.strategy ? 2 : reqN;
+            state.ruleset = (!rules.strategy && state.pieceCount !== 4) ? `${rules.key}@${state.pieceCount}` : rules.key;
             state.rules = rules;
             CHURAK_MAP = rules.special ? { ...CHURAK_FULL } : {};
             HEAVEN_NODE = rules.special ? 13 : -1;
@@ -90,6 +94,7 @@
                 badge.textContent = rules.strategy
                     ? (rules.map === 'original' ? '🧠 전략 윷놀이 · 전통 맵' : '🧠 전략 윷놀이 · 색다른 맵')
                     : (rules.key === 'original' ? '📜 전통 윷놀이' : '✨ 색다른 윷놀이');
+                if (!rules.strategy && state.pieceCount !== 4) badge.textContent += ` · 말 ${state.pieceCount}개`;
             }
         }
 
@@ -923,7 +928,7 @@
         /* ----- 게임 시작 설정 모달 (1인 플레이 / 온라인 대전 / 한 기기) ----- */
         const setupSel = {
             localOpp: 'ai', localCount: '2', localRules: 'variant',
-            onlineCount: '2', onlineRules: 'variant', localMap: 'original', onlineMap: 'original',
+            onlineCount: '2', onlineRules: 'variant', localMap: 'original', onlineMap: 'original', localPieces: '4', onlinePieces: '4',
             localTeams: [0], onlineTeam: null, takenTeams: []
         };
 

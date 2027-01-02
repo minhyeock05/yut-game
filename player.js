@@ -159,9 +159,11 @@
             pausedRemainingMs: null // 일시정지 시점의 남은 제한 시간
         };
 
-        // 팀당 말 개수: 전략 윷놀이는 2개, 나머지는 4개
+        // 팀당 말 개수: 전략 윷놀이는 2개, 나머지는 방 설정(2~4개, 기본 4개)
         function piecesPerTeam() {
-            return (state.rules && state.rules.strategy) ? 2 : 4;
+            if (state.rules && state.rules.strategy) return 2;
+            const n = Number(state.pieceCount);
+            return (n >= 2 && n <= 4) ? n : 4;
         }
 
         function createInitialPieces() {

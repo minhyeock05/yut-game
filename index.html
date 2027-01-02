@@ -232,6 +232,14 @@
                         <button class="opt-btn" data-group="localMap" data-value="variant" onclick="pickOpt(this)">✨ 색다른 윷놀이 맵<small>천국·지옥·추락 칸</small></button>
                     </div>
                 </div>
+                <div id="localPiecesWrap">
+                    <div class="setup-label">팀당 말 개수</div>
+                    <div class="flex gap-2">
+                        <button class="opt-btn" data-group="localPieces" data-value="2" onclick="pickOpt(this)">2개</button>
+                        <button class="opt-btn" data-group="localPieces" data-value="3" onclick="pickOpt(this)">3개</button>
+                        <button class="opt-btn selected" data-group="localPieces" data-value="4" onclick="pickOpt(this)">4개</button>
+                    </div>
+                </div>
                 <button class="setup-start bg-[#c83e37] hover:bg-[#b0322b] border-[#8c231e]" onclick="startLocalFromUI()">게임 시작</button>
             </div>
 
@@ -266,6 +274,14 @@
                     <div class="flex gap-2">
                         <button class="opt-btn selected" data-group="onlineMap" data-value="original" onclick="pickOpt(this)">📜 전통 윷놀이 맵<small>특수 칸 없음</small></button>
                         <button class="opt-btn" data-group="onlineMap" data-value="variant" onclick="pickOpt(this)">✨ 색다른 윷놀이 맵<small>천국·지옥·추락 칸</small></button>
+                    </div>
+                </div>
+                <div id="onlinePiecesWrap">
+                    <div class="setup-label">팀당 말 개수</div>
+                    <div class="flex gap-2">
+                        <button class="opt-btn" data-group="onlinePieces" data-value="2" onclick="pickOpt(this)">2개</button>
+                        <button class="opt-btn" data-group="onlinePieces" data-value="3" onclick="pickOpt(this)">3개</button>
+                        <button class="opt-btn selected" data-group="onlinePieces" data-value="4" onclick="pickOpt(this)">4개</button>
                     </div>
                 </div>
                     <button id="createOnlineRoomBtn" class="setup-start bg-[#2f5d3a] hover:bg-[#24492d] border-[#1b3822]" onclick="createOnlineRoomFromUI()">방 만들기</button>
