@@ -292,10 +292,14 @@
             if (group === 'localRules') {
                 const w = document.getElementById('localMapWrap');
                 if (w) w.classList.toggle('hidden', btn.dataset.value !== 'strategy');
+                const pw = document.getElementById('localPiecesWrap');
+                if (pw) pw.classList.toggle('hidden', btn.dataset.value === 'strategy');
             }
             if (group === 'onlineRules') {
                 const w = document.getElementById('onlineMapWrap');
                 if (w) w.classList.toggle('hidden', btn.dataset.value !== 'strategy');
+                const pw = document.getElementById('onlinePiecesWrap');
+                if (pw) pw.classList.toggle('hidden', btn.dataset.value === 'strategy');
                 const c = document.getElementById('onlineCountWrap');
                 if (c) c.classList.toggle('hidden', btn.dataset.value === 'strategy');
             }
@@ -314,13 +318,15 @@
             if (typeof setOnlineModalMessage === 'function') setOnlineModalMessage('');
         }
 
-        function resolveRulesKey(rules, map) {
-            return rules === 'strategy' ? `strategy_${map || 'original'}` : rules;
+        function resolveRulesKey(rules, map, pieces) {
+            if (rules === 'strategy') return `strategy_${map || 'original'}`;
+            const n = Number(pieces);
+            return (n >= 2 && n < 4) ? `${rules}@${n}` : rules;
         }
 
         function startLocalFromUI() {
             if (setupSel.localOpp === 'ai') {
-                startNewGame('ai', { ruleset: resolveRulesKey(setupSel.localRules, setupSel.localMap), skins: setupSel.localTeams.slice(0, 1) });
+                startNewGame('ai', { ruleset: resolveRulesKey(setupSel.localRules, setupSel.localMap, setupSel.localPieces), skins: setupSel.localTeams.slice(0, 1) });
             } else {
                 const cnt = Number(setupSel.localCount);
                 if (setupSel.localTeams.length !== cnt) {
@@ -328,12 +334,12 @@
                     if (hint) { hint.textContent = `팀을 ${cnt}개 골라주세요. (현재 ${setupSel.localTeams.length}개)`; hint.style.color = '#b8332a'; setTimeout(() => { hint.style.color = ''; renderTeamPickers(); }, 1800); }
                     return;
                 }
-                startNewGame('pvp', { playerCount: cnt, ruleset: setupSel.localRules, skins: setupSel.localTeams.slice() });
+                startNewGame('pvp', { playerCount: cnt, ruleset: resolveRulesKey(setupSel.localRules, null, setupSel.localPieces), skins: setupSel.localTeams.slice() });
             }
         }
 
         function createOnlineRoomFromUI() {
-            if (window.createOnlineRoom) window.createOnlineRoom(setupSel.onlineRules === 'strategy' ? 2 : Number(setupSel.onlineCount), resolveRulesKey(setupSel.onlineRules, setupSel.onlineMap));
+            if (window.createOnlineRoom) window.createOnlineRoom(setupSel.onlineRules === 'strategy' ? 2 : Number(setupSel.onlineCount), resolveRulesKey(setupSel.onlineRules, setupSel.onlineMap, setupSel.onlinePieces));
         }
 
         /* ----- 설정 메뉴 (효과음 / 규칙 안내 / 새 게임) ----- */
